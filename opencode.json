@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "read": {
+      "*": "allow",
+      ".env*": "deny",
+      "*/.env*": "deny",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "local.properties": "deny",
+      "*/local.properties": "deny",
+      "*.jks": "deny",
+      "*.keystore": "deny",
+      "google-services.json": "deny",
+      "*/google-services.json": "deny",
+      "GoogleService-Info.plist": "deny",
+      "*/GoogleService-Info.plist": "deny",
+      "*.p8": "deny",
+      "*.p12": "deny",
+      "*.mobileprovision": "deny",
+      "*.env.example": "allow"
+    },
+    "edit": "allow",
+    "external_directory": "ask",
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "git add*": "allow",
+      "git commit*": "allow",
+      "ls*": "allow",
+      "mkdir*": "allow",
+      "rm -rf*": "deny",
+      "git push*": "deny"
+    }
+  }
+}

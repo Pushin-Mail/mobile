@@ -33,3 +33,13 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Local environment & signing secrets
+.env*
+*.env
+!.env.example
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision
+
