@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/Pushin-Mail/mobile/security/advisories/new
+    about: Privately report security vulnerabilities (do not open a public issue).
+  - name: Mobile Documentation Index
+    url: https://github.com/Pushin-Mail/mobile/blob/main/docs/README.md
+    about: Read architecture, testing, and contributor docs before asking project questions.
+  - name: "@pushin-mail/core Mobile SDK Bridge"
+    url: https://github.com/Pushin-Mail/core/blob/main/docs/user/connectors-and-sdk.md#mobile-runtime-sdk-bridge
+    about: Reference core runtime ports, OS mappings, and notification grouping contracts.

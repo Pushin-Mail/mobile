@@ -1,0 +1,16 @@
+# Default repository maintainer fallback
+* @HaHaBlah
+
+# Tier 2 High-Risk Surfaces: Governance, CI & Review Policy
+/.github/workflows/ @HaHaBlah
+/.github/CODEOWNERS @HaHaBlah
+/.github/SECURITY.md @HaHaBlah
+/AGENTS.md @HaHaBlah
+/CLAUDE.md @HaHaBlah
+/REVIEW.md @HaHaBlah
+/opencode.json @HaHaBlah
+/.gitignore @HaHaBlah
+
+# Add Tier 2 mobile app paths here when scaffolded:
+# build/dependency lockfiles, signing configs, OS permission manifests,
+# auth/OAuth, secret storage, and inbound/network trust boundaries.
