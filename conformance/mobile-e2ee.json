@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0",
+  "protocol": {
+    "version": 1,
+    "alg": "AES-256-GCM",
+    "tagLengthBits": 128,
+    "aadTemplate": "v1:{deviceId}",
+    "maxEncryptedFrameBytes": 3800
+  },
+  "keyBase64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "vectors": [
+    {
+      "name": "direct_alert",
+      "deviceId": "dev-synthetic-01",
+      "aad": "v1:dev-synthetic-01",
+      "ivBase64": "EBESExQVFhcYGRob",
+      "plaintextJson": "{\"type\":\"alert\",\"alertId\":\"alert-synth-001\",\"sentAt\":\"2026-01-15T12:00:00.000Z\",\"sourceKind\":\"email\",\"title\":\"Security Alert: Sign-in from new device\",\"subtitle\":\"security@example.com\",\"body\":\"A new sign-in was detected on your synthetic account.\",\"summary\":\"New device sign-in detected; verify immediately.\",\"reason\":\"Matched critical_security category\",\"accountType\":\"PERSONAL\",\"priority\":3,\"categoryId\":\"critical_security\",\"quietHoursOverride\":true,\"isUrgent\":true,\"summarized\":true,\"groupKey\":\"thread-sec-01\",\"conversationId\":\"thread-sec-01\",\"collapseId\":\"thread-sec-01\"}",
+      "ciphertextBase64": "BtzsbzmsGInoFGR4fQ1Lf/UxImtpth7VxcPABjIxJq99mi5tgc5D304HsH2o63Z1Z/0zUdmpa8KOKBcBwrqVXlHJDRl5jjEEXa4FzuibypIfyv3YFP43cemeRD3UpoZ4HW4ilJ6ID/gaZbRRVl+B9za/mk+cxtm+2pupl0WSq3L6relPGMKnkRjapr3ZvmQbylUBPjP758LdoSj55YGBTubtrT7rm+TTkgZo+/RAAC+ZB9ONiE/ZRtKB1HWX7MlxHJ19IZ6Av4HbZdcLO3wr7OnXLzwS2ivHHm281B2r2a/GmiIcPxffG05ElMstu5pXHYHAhXlpYuzKboKyfHSzrxdJC6faQwMuLYQimWIB14+eNq4efa1H9pDtD1Ipj6G0ZDSnqRmX3prT/zjSQOAjc0PGIFPCnDv1ELW+oHpCH4RyzjP2bk9aEif68CPgsg3xGz2dlQtqm6CQ5/syRWeYjnHVIJhcWGgE8UgeSLCLurP51u+76KijcOVjsLzkxMSmVb8eGsX8bXs6IqeRez+t8jvTmRutnS7J5MOaX+3l67h7YBkdF5bqECc7Gag6YMN1VIr2C1y6cZIbQ3KVlOCblSdeFvtt7eQVlPmdMh93bHgGRtDKnbsEfqyTANY5d/DPNgvbMduVNbcGn0oGJWOnanMdh1FHht0Qe1YarA0Ctlf4/XnLx9aY3shig0WKvnXuVN/B5OUgYJTQv4Ue2bbGjMuQ2VWS+jvtyHBM+oB22BJbyLspjEKOZZGc8hoXw54nNKdIkPbmjCC4Wkga6X7o",
+      "wireEnvelope": {
+        "v": 1,
+        "alg": "AES-256-GCM",
+        "deviceId": "dev-synthetic-01",
+        "iv": "EBESExQVFhcYGRob",
+        "data": "BtzsbzmsGInoFGR4fQ1Lf/UxImtpth7VxcPABjIxJq99mi5tgc5D304HsH2o63Z1Z/0zUdmpa8KOKBcBwrqVXlHJDRl5jjEEXa4FzuibypIfyv3YFP43cemeRD3UpoZ4HW4ilJ6ID/gaZbRRVl+B9za/mk+cxtm+2pupl0WSq3L6relPGMKnkRjapr3ZvmQbylUBPjP758LdoSj55YGBTubtrT7rm+TTkgZo+/RAAC+ZB9ONiE/ZRtKB1HWX7MlxHJ19IZ6Av4HbZdcLO3wr7OnXLzwS2ivHHm281B2r2a/GmiIcPxffG05ElMstu5pXHYHAhXlpYuzKboKyfHSzrxdJC6faQwMuLYQimWIB14+eNq4efa1H9pDtD1Ipj6G0ZDSnqRmX3prT/zjSQOAjc0PGIFPCnDv1ELW+oHpCH4RyzjP2bk9aEif68CPgsg3xGz2dlQtqm6CQ5/syRWeYjnHVIJhcWGgE8UgeSLCLurP51u+76KijcOVjsLzkxMSmVb8eGsX8bXs6IqeRez+t8jvTmRutnS7J5MOaX+3l67h7YBkdF5bqECc7Gag6YMN1VIr2C1y6cZIbQ3KVlOCblSdeFvtt7eQVlPmdMh93bHgGRtDKnbsEfqyTANY5d/DPNgvbMduVNbcGn0oGJWOnanMdh1FHht0Qe1YarA0Ctlf4/XnLx9aY3shig0WKvnXuVN/B5OUgYJTQv4Ue2bbGjMuQ2VWS+jvtyHBM+oB22BJbyLspjEKOZZGc8hoXw54nNKdIkPbmjCC4Wkga6X7o"
+      }
+    },
+    {
+      "name": "oversized_wakeup",
+      "deviceId": "dev-synthetic-01",
+      "aad": "v1:dev-synthetic-01",
+      "ivBase64": "ICEiIyQlJicoKSor",
+      "plaintextJson": "{\"type\":\"wakeup\",\"alertId\":\"alert-synth-002\",\"sentAt\":\"2026-01-15T12:05:00.000Z\",\"priority\":2,\"groupKey\":\"conv-long-02\",\"conversationId\":\"conv-long-02\",\"reason\":\"payload_exceeds_limit\"}",
+      "ciphertextBase64": "qRjSCRz9ODQ4CyOlpG2E2/xrjfDi8henCNRWMCjmO3sBo5Z94FFd9yTNXLB0K2ytjF6t+rgGD1P+UEkwfIMn7O1y/Dmsp9Csu1rHF4ttY0P5tUN23pT0d7s24BAoMLy7cDtbJoMh59HzvsdozYDgfx//6G+h7I0hcpFoYYPi8FtdkBTxVadnk1+twQVgSTHKuKRMGOOq+KYSethO+by/7+PXTE6lnxjtheisxMVPfs/Y7NDtJKq7HxYvWqHvuR2s2IvQYsgv+4xv",
+      "wireEnvelope": {
+        "v": 1,
+        "alg": "AES-256-GCM",
+        "deviceId": "dev-synthetic-01",
+        "iv": "ICEiIyQlJicoKSor",
+        "data": "qRjSCRz9ODQ4CyOlpG2E2/xrjfDi8henCNRWMCjmO3sBo5Z94FFd9yTNXLB0K2ytjF6t+rgGD1P+UEkwfIMn7O1y/Dmsp9Csu1rHF4ttY0P5tUN23pT0d7s24BAoMLy7cDtbJoMh59HzvsdozYDgfx//6G+h7I0hcpFoYYPi8FtdkBTxVadnk1+twQVgSTHKuKRMGOOq+KYSethO+by/7+PXTE6lnxjtheisxMVPfs/Y7NDtJKq7HxYvWqHvuR2s2IvQYsgv+4xv"
+      }
+    }
+  ],
+  "negativeCases": {
+    "wrongAadDeviceId": "dev-other-99",
+    "wrongKeyBase64": "//////////////////////////////////////////8=",
+    "tamperLastByte": true
+  }
+}

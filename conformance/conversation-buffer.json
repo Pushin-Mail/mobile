@@ -1,0 +1,300 @@
+{
+  "schemaVersion": "1.0",
+  "batchModes": [
+    {
+      "name": "email defaults to immediate",
+      "envelope": { "source": { "kind": "email", "provider": "imap" } },
+      "config": {},
+      "expected": "immediate"
+    },
+    {
+      "name": "chat defaults to buffered",
+      "envelope": { "source": { "kind": "chat", "provider": "matrix" } },
+      "config": {},
+      "expected": "buffered"
+    },
+    {
+      "name": "event defaults to immediate",
+      "envelope": { "source": { "kind": "event", "provider": "ops_webhook" } },
+      "config": {},
+      "expected": "immediate"
+    },
+    {
+      "name": "explicit buffered overrides email",
+      "envelope": { "source": { "kind": "email", "provider": "imap" }, "batchMode": "buffered" },
+      "config": {},
+      "expected": "buffered"
+    },
+    {
+      "name": "explicit immediate overrides chat",
+      "envelope": { "source": { "kind": "chat", "provider": "matrix" }, "batchMode": "immediate" },
+      "config": {},
+      "expected": "immediate"
+    }
+  ],
+  "structuralFilters": [
+    {
+      "name": "drops system event",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "g1", "type": "group" }, "bodyText": "joined", "signals": { "isSystemEvent": true } },
+      "config": {},
+      "settings": {},
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": true, "reason": "system_event", "directTrigger": false }
+    },
+    {
+      "name": "drops empty message without attachments",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "g1", "type": "group" }, "bodyText": "   ", "attachmentsMeta": [], "signals": {} },
+      "config": {},
+      "settings": {},
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": true, "reason": "empty_message", "directTrigger": false }
+    },
+    {
+      "name": "drops muted conversation when allowMentionsInMuted is false",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "muted-1", "type": "group" }, "bodyText": "hey @me", "signals": { "mentionsMe": true } },
+      "config": { "mutedConversationIds": ["muted-1"], "allowMentionsInMuted": false },
+      "settings": {},
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": true, "reason": "muted_conversation", "directTrigger": true }
+    },
+    {
+      "name": "mention bypasses mute when allowMentionsInMuted is true",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "muted-1", "type": "group" }, "bodyText": "hey @me", "signals": { "mentionsMe": true } },
+      "config": { "mutedConversationIds": ["muted-1"], "allowMentionsInMuted": true },
+      "settings": {},
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": false, "reason": null, "directTrigger": true }
+    },
+    {
+      "name": "replyToMe bypasses mute when allowMentionsInMuted is true",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "muted-1", "type": "group" }, "bodyText": "following up", "signals": { "isReplyToMe": true } },
+      "config": { "mutedConversationIds": ["muted-1"], "allowMentionsInMuted": true },
+      "settings": {},
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": false, "reason": null, "directTrigger": true }
+    },
+    {
+      "name": "VIP sender bypasses mute when allowMentionsInMuted is true",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "muted-1", "type": "group" }, "sender": { "id": "vip-1" }, "bodyText": "urgent", "signals": {} },
+      "config": { "mutedConversationIds": ["muted-1"], "allowMentionsInMuted": true },
+      "settings": { "rules": { "alwaysUrgentSenders": ["id:vip-1"] } },
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": false, "reason": null, "directTrigger": true }
+    },
+    {
+      "name": "drops unmentioned group message below burstThreshold",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "g1", "type": "group" }, "bodyText": "hi all", "signals": {} },
+      "config": { "ignoreUnmentionedGroupMessages": true, "burstThreshold": 3, "burstWindowMs": 60000 },
+      "settings": {},
+      "state": { "recentArrivalTimes": [90000, 95000] },
+      "nowMs": 100000,
+      "expected": { "drop": true, "reason": "unmentioned_group", "directTrigger": false }
+    },
+    {
+      "name": "allows unmentioned group message when burstThreshold met",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "g1", "type": "group" }, "bodyText": "outage?", "signals": {} },
+      "config": { "ignoreUnmentionedGroupMessages": true, "burstThreshold": 3, "burstWindowMs": 60000 },
+      "settings": {},
+      "state": { "recentArrivalTimes": [50000, 90000, 99000] },
+      "nowMs": 100000,
+      "expected": { "drop": false, "reason": null, "directTrigger": false }
+    },
+    {
+      "name": "alwaysUrgentConversations bypasses unmentioned group drop",
+      "envelope": { "source": { "kind": "chat" }, "conversation": { "id": "inc-room", "type": "group" }, "bodyText": "status check", "signals": {} },
+      "config": { "ignoreUnmentionedGroupMessages": true, "burstThreshold": 0 },
+      "settings": { "rules": { "alwaysUrgentConversations": ["id:inc-room"] } },
+      "state": null,
+      "nowMs": 100000,
+      "expected": { "drop": false, "reason": null, "directTrigger": false }
+    }
+  ],
+  "lifecycleScenarios": [
+    {
+      "name": "email bypasses buffer",
+      "config": {},
+      "steps": [
+        {
+          "op": "ingest",
+          "atMs": 1000,
+          "envelope": {
+            "source": { "kind": "email", "provider": "imap" },
+            "accountId": "acc-1",
+            "conversation": { "id": "mail-1", "type": "email", "name": "Hello" },
+            "sender": "alice@example.com",
+            "subject": "Hello",
+            "bodyText": "Quick note"
+          },
+          "expect": { "action": "bypass" }
+        }
+      ]
+    },
+    {
+      "name": "chat debounce clamps to maxWaitMs and preserves context separately",
+      "config": { "debounceMs": 10000, "maxWaitMs": 15000, "maxBatchSize": 10, "maxContextMessages": 15, "contextTtlMs": 1200000 },
+      "steps": [
+        {
+          "op": "ingest",
+          "atMs": 1000,
+          "envelope": {
+            "messageId": "m1",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-1", "type": "dm", "name": "Alice" },
+            "sender": { "id": "alice", "displayName": "Alice" },
+            "bodyText": "first"
+          },
+          "expect": { "action": "buffered", "pendingCount": 1, "nextFlushAt": 11000 }
+        },
+        {
+          "op": "ingest",
+          "atMs": 8000,
+          "envelope": {
+            "messageId": "m2",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-1", "type": "dm", "name": "Alice" },
+            "sender": { "id": "alice", "displayName": "Alice" },
+            "bodyText": "second"
+          },
+          "expect": { "action": "buffered", "pendingCount": 2, "nextFlushAt": 16000 }
+        },
+        {
+          "op": "flushDue",
+          "atMs": 15999,
+          "expect": { "batchCount": 0 }
+        },
+        {
+          "op": "flushDue",
+          "atMs": 16000,
+          "expect": { "batchCount": 1, "messageIds": ["m1", "m2"], "contextMessageIds": [] }
+        },
+        {
+          "op": "ingest",
+          "atMs": 20000,
+          "envelope": {
+            "messageId": "m3",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-1", "type": "dm", "name": "Alice" },
+            "sender": { "id": "alice", "displayName": "Alice" },
+            "bodyText": "third"
+          },
+          "expect": { "action": "buffered", "pendingCount": 1, "nextFlushAt": 30000 }
+        },
+        {
+          "op": "flushDue",
+          "atMs": 30000,
+          "expect": { "batchCount": 1, "messageIds": ["m3"], "contextMessageIds": ["m1", "m2"] }
+        }
+      ]
+    },
+    {
+      "name": "maxBatchSize flushes immediately",
+      "config": { "debounceMs": 10000, "maxWaitMs": 45000, "maxBatchSize": 2 },
+      "steps": [
+        {
+          "op": "ingest",
+          "atMs": 1000,
+          "envelope": {
+            "messageId": "b1",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-2", "type": "dm", "name": "Bob" },
+            "sender": { "id": "bob" },
+            "bodyText": "one"
+          },
+          "expect": { "action": "buffered", "pendingCount": 1, "nextFlushAt": 11000 }
+        },
+        {
+          "op": "ingest",
+          "atMs": 2000,
+          "envelope": {
+            "messageId": "b2",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-2", "type": "dm", "name": "Bob" },
+            "sender": { "id": "bob" },
+            "bodyText": "two"
+          },
+          "expect": { "action": "flushed", "reason": "max_batch_size", "messageIds": ["b1", "b2"] }
+        }
+      ]
+    },
+    {
+      "name": "alwaysUrgentSenders triggers urgent_fast_path flush",
+      "config": {
+        "debounceMs": 10000,
+        "maxWaitMs": 45000,
+        "settings": { "rules": { "alwaysUrgentSenders": ["id:vip-1"] } }
+      },
+      "steps": [
+        {
+          "op": "ingest",
+          "atMs": 1000,
+          "envelope": {
+            "messageId": "u1",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-3", "type": "dm", "name": "VIP" },
+            "sender": { "id": "vip-1" },
+            "bodyText": "call now"
+          },
+          "expect": { "action": "flushed", "reason": "urgent_fast_path", "messageIds": ["u1"] }
+        }
+      ]
+    },
+    {
+      "name": "alertCooldownMs suppresses same priority, escalates higher priority, clears after cooldown",
+      "config": { "alertCooldownMs": 60000, "debounceMs": 10000, "maxWaitMs": 45000 },
+      "steps": [
+        {
+          "op": "ingest",
+          "atMs": 10000,
+          "envelope": {
+            "messageId": "c1",
+            "source": { "kind": "chat", "provider": "matrix" },
+            "accountId": "acc-1",
+            "conversation": { "id": "room-4", "type": "dm", "name": "Carol" },
+            "sender": { "id": "carol" },
+            "bodyText": "update"
+          },
+          "expect": { "action": "buffered", "pendingCount": 1, "nextFlushAt": 20000 }
+        },
+        {
+          "op": "recordAlert",
+          "atMs": 10000,
+          "key": "default:default:conv:acc-1:room-4",
+          "priority": 2
+        },
+        {
+          "op": "shouldSuppressAlert",
+          "atMs": 20000,
+          "key": "default:default:conv:acc-1:room-4",
+          "priority": 2,
+          "expect": { "suppressed": true, "escalated": false }
+        },
+        {
+          "op": "shouldSuppressAlert",
+          "atMs": 20000,
+          "key": "default:default:conv:acc-1:room-4",
+          "priority": 3,
+          "expect": { "suppressed": false, "escalated": true }
+        },
+        {
+          "op": "shouldSuppressAlert",
+          "atMs": 70000,
+          "key": "default:default:conv:acc-1:room-4",
+          "priority": 2,
+          "expect": { "suppressed": false, "escalated": false }
+        }
+      ]
+    }
+  ]
+}

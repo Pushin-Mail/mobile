@@ -28,9 +28,11 @@ Please include:
 
 ## Project Security Model & Scope
 
-- **OS secret store:** OAuth tokens, sessions, API keys, and push credentials live in hardware-backed storage (Android Keystore / EncryptedSharedPreferences; iOS Keychain), isolated from plaintext preferences, logs, crash reports, settings exports, and Git.
+- **OS secret store:** OAuth tokens, sessions, API keys, E2EE device keys, and the SQLCipher database key live in hardware-backed storage (Android Keystore available after first boot unlock so locked-screen background sync never breaks; iOS Keychain), isolated from plaintext preferences, logs, crash reports, settings exports, and Git. `BiometricPrompt` acts strictly as an optional UI-entry lock.
+- **Encrypted local retention:** SQLCipher encrypts the local database at rest (30-day rolling retention by default: bounded `bodyText` for urgent alerts and active bursts; metadata, triage reason, and short preview snippet for suppressed audit entries).
+- **Companion & multi-device push E2EE:** Alert pushes over UnifiedPush or ntfy relays carry AES-256-GCM ciphertext (`v: 1`, random 12-byte IV, AAD `v1:<deviceId>`, per-device key exchanged via QR pairing). When the serialized wire envelope exceeds `3800` bytes, paired companion mode sends an encrypted `type: "wakeup"` frame followed by an authenticated HTTPS `GET /alerts/:id` fetch; standalone Device A → Device B fan-out (no inbound server in v1) truncates the alert body to fit the frame limit.
 - **Build & signing hygiene:** Local config and signing files stay untracked via [.gitignore](../.gitignore) and agent-read-denied via [opencode.json](../opencode.json).
-- **Network, wakeup & intent boundaries:** Remote connections require HTTPS/TLS; silent-push wakeup payloads (FCM/APNs), deep links, intents, and imported settings are treated as untrusted and validated at boundaries before state mutation.
+- **Network, wakeup & intent boundaries:** Remote connections require HTTPS/TLS; silent-push wakeup payloads (UnifiedPush/ntfy/APNs), deep links, intents, and imported settings are treated as untrusted and validated at boundaries before state mutation.
 - **Untrusted inbound & LLM prompt surface:** Inbound email, chat, and webhook payloads come from untrusted senders and are normalized and filtered by deterministic rules before AI prompt interpolation.
 - **Official-API scope:** Integrations follow [01_architecture.md#official-api-scope](../docs/internals/01_architecture.md#official-api-scope) (official APIs and standard protocols only; OS notification scraping and ToS-breaking bridges are out of scope).
 

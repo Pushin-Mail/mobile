@@ -8,9 +8,16 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 - **Extend before adding.** Add new cases to the matching domain suite rather than creating a standalone test file per bug fix. Once the app toolchain lands, leave formatting, unused bindings, comment checks, and static/type checks to automated lint and type checks.
 - **Regression proof.** For bug fixes, confirm the new **offline** regression test goes **red** before the fix and **green** after.
 
+## Cross-repo conformance tests
+
+`conformance/*.json` is copied byte-for-byte from `@pushin-mail/core` and SHA-256 pinned in `conformance/conformance-version.json` so offline CI and F-Droid builds need neither submodules nor network access.
+
+- When the Gradle project lands, `:core-domain` pure-JVM tests load root `conformance/` directly (`sourceSets["test"].resources.srcDir(rootProject.file("conformance"))`), verify every file's SHA-256 digest against `conformance-version.json`, and execute every suite offline.
+- Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, or E2EE framing, and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm `conformance-version.json` pins an immutable merged commit SHA on `Pushin-Mail/core` `main` (unmerged local pins carry `"status": "unmerged-local-pin"` until the core PR lands).
+
 ## Three-layer verification
 
-1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
+1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold, including an automated zero-comment check and offline Room/SQLCipher, connector, AI-port, and conformance tests). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
 2. **Layer 2 — Clean-context review:** Independent read-only pass against [REVIEW.md](../../REVIEW.md) (creator != reviewer), confirming the **risk tier**, invariants, and doc accuracy.
 3. **Layer 3 — Human review:** Maintainer reviews the **evidence packet** ([CONTRIBUTING.md](../../CONTRIBUTING.md)), **risk tier**, and design trade-offs (Tier 2 requires `@HaHaBlah` approval and an explicit rollback plan).
 

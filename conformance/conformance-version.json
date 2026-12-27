@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "status": "unmerged-local-pin",
+  "coreRepo": "Pushin-Mail/core",
+  "coreBranch": "t3/plan-mobile-app-behavior",
+  "coreBaseCommit": "db316e0d424ead6d88888b2cdd8b822130f32b66",
+  "files": {
+    "manifest.json": "2a4b9765f16abf62b2b1380e5bab67bc169efb4d12bdd55d074bfd4a859a45cf",
+    "rules.json": "e722f6731eaf7bd90aeb3c55ee3b74fd3f5a38efafe220241e2db84188be080d",
+    "conversation-buffer.json": "f6afb5e538c0171809cde901cb38bf40de2d7c1f9b1ad108c1edede93d0b8739",
+    "prompt-profile.json": "f9b2b8288f18273fe20a61480816cdf7a24c3d6b8f5a79f67730bed7880c7bbd",
+    "notification-format.json": "5f06b42d40c2688352a9e983a4f0f1d425d0cbbe546c102de04f630346428690",
+    "mobile-e2ee.json": "6375fa9f48bdb0b09defea74e1c80949e19babbc66bca514b3a82bede3be05a7"
+  }
+}

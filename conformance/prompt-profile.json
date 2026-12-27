@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0",
+  "normalize": [
+    {
+      "name": "null input returns default profile",
+      "input": null,
+      "expected": {
+        "id": "default",
+        "name": "Default Triage Profile",
+        "categoryIds": ["critical_security", "work_blocker", "personal_reply", "newsletter_noise"]
+      }
+    },
+    {
+      "name": "array input normalizes to custom profile with clamping and default notify",
+      "input": [
+        { "id": "low_clamped", "label": "Low", "priority": -2 },
+        { "id": "high_clamped", "label": "High", "priority": 9 }
+      ],
+      "expected": {
+        "id": "custom",
+        "name": "Custom Triage Profile",
+        "categories": [
+          { "id": "low_clamped", "priority": 0, "notify": "never", "enabled": true },
+          { "id": "high_clamped", "priority": 3, "notify": "if_urgent", "enabled": true }
+        ]
+      }
+    }
+  ],
+  "decisionProjection": [
+    {
+      "name": "omits disabled categories and populates exclusions",
+      "profile": {
+        "id": "p1",
+        "name": "Test Profile",
+        "categories": [
+          { "id": "critical_security", "label": "Critical", "priority": 3, "notify": "always", "enabled": true },
+          { "id": "muted_cat", "label": "Muted", "priority": 2, "notify": "never", "enabled": true },
+          { "id": "noise", "label": "Noise", "priority": 0, "notify": "if_urgent", "enabled": true },
+          { "id": "disabled_cat", "label": "Disabled", "priority": 3, "notify": "always", "enabled": false }
+        ]
+      },
+      "expected": {
+        "labels": ["critical_security", "muted_cat", "noise"],
+        "priorities": {
+          "critical_security": 3,
+          "muted_cat": 2,
+          "noise": 0
+        },
+        "exclusions": ["muted_cat", "noise"]
+      }
+    }
+  ],
+  "composePrompt": [
+    {
+      "name": "email with summarize true orders highest priority first and includes summary spec",
+      "profile": {
+        "id": "p1",
+        "name": "Work",
+        "categories": [
+          { "id": "work_blocker", "label": "Work", "priority": 2, "notify": "if_urgent", "enabled": true, "promptGuidance": "Blocked on review." },
+          { "id": "critical_security", "label": "Security", "priority": 3, "notify": "always", "enabled": true, "promptGuidance": "Account lockout." },
+          { "id": "newsletter_noise", "label": "Noise", "priority": 0, "notify": "never", "enabled": true, "promptGuidance": "Weekly promo." }
+        ]
+      },
+      "input": {
+        "source": { "kind": "email", "provider": "imap" },
+        "sender": { "displayName": "Alice", "address": "alice@example.com" },
+        "to": "me@example.com",
+        "subject": "Review needed",
+        "date": "2026-01-15T12:00:00Z",
+        "bodyText": "Please approve PR #42."
+      },
+      "settings": { "summarize": true },
+      "includes": [
+        "- [priority 3] critical_security (Security, notify: always): Account lockout.",
+        "- [priority 2] work_blocker (Work, notify: if_urgent): Blocked on review.",
+        "EXCLUSIONS (always \"is_urgent\": false, \"priority\": 0):",
+        "- newsletter_noise (Noise): Weekly promo.",
+        "INCOMING EMAIL:",
+        "- SUBJECT: Review needed",
+        "\"summary\":"
+      ],
+      "excludes": [
+        "SUMMARIZATION: Disabled"
+      ],
+      "orderedSubstrings": ["critical_security", "work_blocker", "newsletter_noise"]
+    },
+    {
+      "name": "email with summarize false and low sensitivity omits summary spec",
+      "profile": null,
+      "input": {
+        "source": { "kind": "email", "provider": "jmap" },
+        "sender": "ops@example.com",
+        "subject": "Notice",
+        "bodyText": "Routine check."
+      },
+      "settings": { "summarize": false, "sensitivity": "low" },
+      "includes": [
+        "SENSITIVITY: Low.",
+        "SUMMARIZATION: Disabled.",
+        "INCOMING EMAIL:"
+      ],
+      "excludes": [
+        "\"summary\":"
+      ]
+    },
+    {
+      "name": "chat EnvelopeBatch separates contextMessages, includes quoted reply and high sensitivity",
+      "profile": null,
+      "input": {
+        "kind": "batch",
+        "source": { "kind": "chat", "provider": "matrix" },
+        "conversation": { "id": "room-1", "type": "group", "name": "Ops Room" },
+        "contextMessages": [
+          {
+            "sender": { "displayName": "Bob" },
+            "date": "2026-01-15T11:55:00Z",
+            "bodyText": "Earlier message"
+          }
+        ],
+        "messages": [
+          {
+            "sender": { "displayName": "Alice" },
+            "date": "2026-01-15T12:00:00Z",
+            "bodyText": "@me can you check prod?",
+            "quotedMessage": { "sender": "Bob", "text": "Earlier message" },
+            "signals": { "mentionsMe": true }
+          }
+        ]
+      },
+      "settings": { "sensitivity": "high", "summarize": true },
+      "includes": [
+        "INCOMING CHAT:",
+        "- SIGNALS: mentions_me",
+        "RECENT CONTEXT (already triaged):",
+        "NEW MESSAGES TO EVALUATE:",
+        "[replying to Bob: \"Earlier message\"]",
+        "SENSITIVITY: High."
+      ],
+      "excludes": []
+    }
+  ],
+  "legacyPrompt": [
+    {
+      "name": "replaces template tokens",
+      "template": "From={{sender}} Subj={{subject}} Body={{body}}",
+      "input": {
+        "sender": "alice@example.com",
+        "subject": "Hello",
+        "bodyText": "Ping"
+      },
+      "settings": {},
+      "expected": "From=alice@example.com Subj=Hello Body=Ping"
+    },
+    {
+      "name": "appends INCOMING EMAIL section when template lacks tokens",
+      "template": "Classify urgency.",
+      "input": {
+        "sender": "alice@example.com",
+        "subject": "Hello",
+        "bodyText": "Ping"
+      },
+      "settings": {},
+      "expected": "Classify urgency.\n\nINCOMING EMAIL:\n- SENDER: alice@example.com\n- SUBJECT: Hello\n- BODY: Ping"
+    }
+  ]
+}

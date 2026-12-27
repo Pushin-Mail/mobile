@@ -2,15 +2,16 @@
 
 Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/core) that filters official-API email and chat messages with deterministic rules and selectable local or cloud AI models, then delivers grouped native alerts.
 
-This repo currently holds governance and architecture conventions prior to app scaffolding. Add verification commands, a `Where code lives` section, CI (`.github/workflows/ci.yml`), a comment-check lint rule, and scaffold Tier 2 paths in the scaffold PR.
+Architecture is settled for an Android-first, 5-module Kotlin + Jetpack Compose Gradle app (`foss` default flavor) with pinned `conformance/` fixtures from `@pushin-mail/core`. The scaffold PR adds Gradle build files, `.github/workflows/ci.yml`, automated zero-comment enforcement, `Where code lives`, and Tier 2 manifest/build paths.
 
 ## Core conventions
 
 - **Official-API scope.** Build on official APIs, standard protocols, and flat developer cost (on-device execution or user-hosted `@pushin-mail/core` with BYO credentials/models). Full exclusions live in [01_architecture.md#official-api-scope](docs/internals/01_architecture.md#official-api-scope).
-- **Aligned with `@pushin-mail/core`.** Preserve `@pushin-mail/core` pre-rule, quiet-hours, triage, and grouping/collapse semantics while keeping native builds, signing, OS scheduling, and on-device model runtimes here.
+- **Aligned with `@pushin-mail/core`.** Keep `:core-domain` pure Kotlin (zero Android imports) and verify pre-rule, quiet-hours, buffering, prompt, formatting, and E2EE parity against SHA-pinned `conformance/` JSON vectors.
+- **FOSS-default flavors.** Keep `foss` free of Google Play Services and ML Kit for F-Droid and GitHub Releases; isolate vendor hooks behind ports so an optional `gms` flavor plugs in cleanly.
 - **Self-documenting, comment-free code.** Write clear identifiers and small, single-responsibility modules (~150–250 lines; cohesive UI screens and test suites excepted) with zero source comments (line-1 script shebangs excepted). Record non-obvious OS and API traps in `docs/internals/` linked to source.
-- **OS secret store & build-secret hygiene.** Store runtime credentials in the **OS secret store**, strip secrets from logs and exports, keep OS permissions minimal, keep build/signing secrets untracked via [.gitignore](.gitignore), and block agent reads via [opencode.json](opencode.json).
-- **Persistent background work (Android Doze).** Persist pending chat bursts in SQLite and schedule flushes and sync via OS schedulers or silent-push wakeups so background work survives Doze and process death.
+- **OS secret store & build-secret hygiene.** Keep runtime credentials, E2EE keys, and the SQLCipher DB key in the hardware-backed **OS secret store** (after first boot unlock; `BiometricPrompt` stays UI-only), keep build/signing secrets untracked via [.gitignore](.gitignore), and block agent reads via [opencode.json](opencode.json).
+- **Persistent background work (Android Doze).** Persist pending chat bursts in SQLCipher and schedule flushes and retries via `WorkManager` so background work survives Doze and process death.
 - **Boundary validation & error isolation.** Push OS, network, and storage complexity to adapters (keep domain state pure and UI thin). Validate untrusted external inputs at boundaries and isolate notification and error-reporting failures so root errors stay intact.
 - **Offline tests.** Write every automated test **offline** with **synthetic** inputs and mocked network, storage, and OS bridges; keep real accounts and devices inside **live** **canary** runs.
 - **Plans outside the worktree.** Keep temporary plans, notes, and scratch files outside the worktree; track active work in GitHub issues and PRs.
@@ -31,8 +32,10 @@ Most code changes need no internal doc update. Agents can read the code.
 
 ## Read when relevant
 
-- **Core ports, grouping keys, Android Doze, or official-API scope** → [01_architecture.md](docs/internals/01_architecture.md)
-- **OS secret store, permissions, wakeup/intent/LLM trust boundaries, or vulnerability reporting** → [SECURITY.md](.github/SECURITY.md)
-- **Regression proof (`red` → `green`), verification layers, or escaped bugs / canary failures** → [02_testing-and-review.md](docs/internals/02_testing-and-review.md)
-- **Risk tiers, invariants, review output contract, or learned rules** → [REVIEW.md](REVIEW.md)
+- **Modules, flavors, connectors, dual-mode UX, Doze, channels, retention, Keystore locked-screen trap** → [01_architecture.md](docs/internals/01_architecture.md)
+- **Local AI cascade, Stage 1 RAM caps, Track 1 / Track 2 benchmark bars** → [03_local-ai-cascade.md](docs/internals/03_local-ai-cascade.md)
+- **Server companion routes, E2EE wire format, QR pairing, KV quota guard, priority scale** → [`@pushin-mail/core` 06_mobile-companion-contract.md](https://github.com/Pushin-Mail/core/blob/main/docs/internals/06_mobile-companion-contract.md)
+- **Secret-store policy, SQLCipher retention, threat boundaries, vulnerability reporting** → [SECURITY.md](.github/SECURITY.md)
+- **Conformance pinning, regression proof (`red` → `green`), verification layers** → [02_testing-and-review.md](docs/internals/02_testing-and-review.md)
+- **Risk tiers, invariants, review output contract, learned rules** → [REVIEW.md](REVIEW.md)
 - **Mobile architecture, verification, or review terms** → [00_glossary.md](docs/internals/00_glossary.md)

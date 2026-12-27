@@ -17,6 +17,7 @@ Internal docs preserve architectural decisions, trust boundaries, invariants, an
 - [00 · Glossary](./internals/00_glossary.md)
 - [01 · Architecture](./internals/01_architecture.md)
 - [02 · Testing and review](./internals/02_testing-and-review.md)
+- [03 · Local AI cascade and benchmark gates](./internals/03_local-ai-cascade.md)
 
 ### Runbooks
 
