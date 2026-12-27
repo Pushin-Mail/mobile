@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1.0",
+  "truncateText": [
+    { "name": "under limit unchanged", "text": "hello", "maxLength": 10, "expected": "hello" },
+    { "name": "exact limit unchanged", "text": "hello", "maxLength": 5, "expected": "hello" },
+    { "name": "over limit appends ellipsis", "text": "hello world", "maxLength": 6, "expected": "hello…" },
+    { "name": "preserves surrogate-pair emoji boundary", "text": "🚨🔥✅", "maxLength": 4, "expected": "🚨…" },
+    { "name": "maxLength 1 returns ellipsis", "text": "hello", "maxLength": 1, "expected": "…" },
+    { "name": "maxLength 0 returns empty string", "text": "hello", "maxLength": 0, "expected": "" }
+  ],
+  "truncateUtf8Bytes": [
+    { "name": "ascii truncation", "text": "abcdef", "maxBytes": 5, "expected": "ab…" },
+    { "name": "multibyte CJK respects byte boundary", "text": "日本語テスト", "maxBytes": 12, "expected": "日本語…" },
+    { "name": "emoji respects 4-byte boundary", "text": "🚨🔥✅", "maxBytes": 10, "expected": "🚨…" },
+    { "name": "exact budget unchanged", "text": "日本語", "maxBytes": 9, "expected": "日本語" },
+    { "name": "smaller than ellipsis returns empty string", "text": "abc", "maxBytes": 2, "expected": "" }
+  ],
+  "formatShortSender": [
+    { "name": "quoted display name extracted", "sender": "\"Alice Ops\" <alice@example.com>", "expected": "Alice Ops" },
+    { "name": "angle-bracketed address only", "sender": "<bob@example.com>", "expected": "bob@example.com" },
+    { "name": "unknown sender becomes empty", "sender": "Unknown Sender", "expected": "" },
+    { "name": "bare email kept", "sender": "carol@example.com", "expected": "carol@example.com" }
+  ],
+  "buildEmailTitle": [
+    {
+      "name": "combines short sender and subject",
+      "payload": { "sender": "\"Alice Ops\" <alice@example.com>", "subject": "Server down" },
+      "maxLength": 120,
+      "expected": "Alice Ops — Server down"
+    },
+    {
+      "name": "omits unknown sender",
+      "payload": { "sender": "Unknown Sender", "subject": "Server down" },
+      "maxLength": 120,
+      "expected": "Server down"
+    },
+    {
+      "name": "truncates combined title",
+      "payload": { "sender": "Alice <alice@example.com>", "subject": "Long subject line" },
+      "maxLength": 12,
+      "expected": "Alice — Lon…"
+    }
+  ],
+  "composeBoundedMessage": [
+    {
+      "name": "fits budget unchanged",
+      "input": { "header": "From: a@example.com", "body": "Short body", "footer": "Reason: Urgent", "maxLength": 100, "maxBytes": 100 },
+      "expected": "From: a@example.com\n\nShort body\n\nReason: Urgent"
+    },
+    {
+      "name": "truncates body while keeping header and footer intact",
+      "input": { "header": "H", "body": "1234567890abcdefghij", "footer": "F", "maxLength": 15, "maxBytes": 100 },
+      "expected": "H\n\n12345678…\n\nF"
+    },
+    {
+      "name": "truncates body under maxBytes with multibyte text",
+      "input": { "header": "H", "body": "日本語テスト文字列", "footer": "F", "maxLength": 200, "maxBytes": 18 },
+      "expected": "H\n\n日本語…\n\nF"
+    },
+    {
+      "name": "fallback truncates combined string when header and footer exceed budget",
+      "input": { "header": "LongHeader", "body": "Body", "footer": "LongFooter", "maxLength": 8, "maxBytes": 100 },
+      "expected": "LongHea…"
+    }
+  ]
+}

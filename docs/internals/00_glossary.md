@@ -9,9 +9,14 @@ Shared vocabulary across Pushin Mail Mobile. Cross-repo boundaries and OS port c
 | `@pushin-mail/core` | Companion portable triage core repo (`Pushin-Mail/core`) defining canonical envelopes, rules, prompts, buffering, connectors, and mobile bridge contracts. |
 | `official-API scope` | Self-deploy flat-developer-cost boundary using official APIs and standard protocols only (full rules in [01_architecture.md#official-api-scope](./01_architecture.md#official-api-scope)). |
 | On-device direct sync | Pulling official-API email or chat directly inside OS background tasks (`WorkManager` / `BGAppRefreshTask`) so tokens and message contents stay on the device. |
-| Silent-push wakeup | Metadata-only silent wakeup push (data-only FCM or APNs `content-available: 1`) that triggers background sync without continuous polling or carrying message bodies. |
-| OS secret store | Hardware-backed credential storage backing `SecretVault`: Android Keystore / EncryptedSharedPreferences or iOS Keychain. |
+| Silent-push wakeup | Metadata-only fallback ping (`type: "wakeup"` over UnifiedPush / E2EE ntfy WebSocket, APNs `content-available: 1` on iOS, or optional future `gms` FCM) telling the client to fetch an oversized alert over HTTPS; distinct from inline `<= 3800`-byte E2EE alerts and standalone Foreground Service persistent streams. |
+| OS secret store | Hardware-backed credential storage backing `SecretVault`: Android Keystore (available after first boot unlock) or iOS Keychain. |
 | Thread collapsing / `local-mobile` | In-place alert replacement and grouping keyed by `groupKey`, `threadId`, and `collapseId` so repeated updates for one thread coalesce cleanly. |
+| Conformance fixtures | Canonical `@pushin-mail/core` JSON test vectors (`conformance/`) copied verbatim and SHA-256 pinned in `conformance/conformance-version.json` to keep Kotlin `:core-domain` behavior aligned offline. |
+| `foss` / `gms` flavor | Build-flavor split keeping `foss` 100% free of Google Play Services / ML Kit for F-Droid and GitHub Releases while letting an optional `gms` flavor plug vendor adapters (e.g., AICore / Gemini Nano) behind Kotlin ports. |
+| `PriorityMapper` | Single config-driven mapper translating `@pushin-mail/core` priorities and `quietHoursOverride` flags onto stable semantic Android notification channels (`critical_alert`, `urgent_alert`, `quiet_alert`, `background_sync`). |
+| UnifiedPush | Open, FOSS Android push specification (`ntfy` / `Sunup`) delivering companion wakeups without Play Services; paired with a built-in E2EE ntfy-compatible WebSocket fallback when no distributor app is installed. |
+| Companion E2EE | AES-256-GCM push payload encryption (AAD `v1:<deviceId>`, per-device key exchanged via QR pairing) ensuring untrusted push relays see only opaque ciphertext, falling back to an encrypted wakeup + `GET /alerts/:id` in companion mode (or body truncation in standalone fan-out) when the serialized wire envelope exceeds 3,800 bytes. |
 
 ## Verification and review
 

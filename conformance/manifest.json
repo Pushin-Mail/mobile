@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "owner": "@pushin-mail/core",
+  "suites": [
+    "rules.json",
+    "conversation-buffer.json",
+    "prompt-profile.json",
+    "notification-format.json",
+    "mobile-e2ee.json"
+  ]
+}

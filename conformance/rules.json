@@ -1,0 +1,503 @@
+{
+  "schemaVersion": "1.0",
+  "senderPatterns": [
+    {
+      "name": "exact email inside display format",
+      "sender": "Boss <boss@company.example>",
+      "patterns": "boss@company.example",
+      "expected": "boss@company.example"
+    },
+    {
+      "name": "at-domain suffix",
+      "sender": "alert@bank.example",
+      "patterns": "@bank.example",
+      "expected": "@bank.example"
+    },
+    {
+      "name": "bare domain matches subdomain",
+      "sender": "news@sub.promo.example",
+      "patterns": "promo.example",
+      "expected": "promo.example"
+    },
+    {
+      "name": "wildcard email pattern",
+      "sender": "noreply-123@shop.example",
+      "patterns": "noreply*@shop.example",
+      "expected": "noreply*@shop.example"
+    },
+    {
+      "name": "typed id exact match",
+      "sender": {
+        "id": "tg-42",
+        "handle": "@alice_ops",
+        "displayName": "Alice Ops",
+        "address": "alice@company.example"
+      },
+      "patterns": ["id:tg-42"],
+      "expected": "id:tg-42"
+    },
+    {
+      "name": "typed handle wildcard match",
+      "sender": {
+        "id": "tg-42",
+        "handle": "@alice_ops",
+        "displayName": "Alice Ops",
+        "address": "alice@company.example"
+      },
+      "patterns": ["handle:@alice_*"],
+      "expected": "handle:@alice_*"
+    },
+    {
+      "name": "typed name wildcard match",
+      "sender": {
+        "id": "tg-42",
+        "handle": "@alice_ops",
+        "displayName": "Alice Ops",
+        "address": "alice@company.example"
+      },
+      "patterns": ["name:Alice*"],
+      "expected": "name:Alice*"
+    },
+    {
+      "name": "strict email rejects empty address",
+      "sender": {
+        "displayName": "Ops Team",
+        "address": ""
+      },
+      "patterns": ["email:ops"],
+      "expected": null
+    },
+    {
+      "name": "strict email rejects display-name-only match",
+      "sender": "Notifications <alice@example.com>",
+      "patterns": ["email:notifications"],
+      "expected": null
+    },
+    {
+      "name": "strict email matches domain",
+      "sender": "Notifications <alice@example.com>",
+      "patterns": ["email:example.com"],
+      "expected": "email:example.com"
+    },
+    {
+      "name": "empty prefix values return null",
+      "sender": {
+        "id": "u1",
+        "handle": "@u1",
+        "displayName": "User One",
+        "address": "u1@example.com"
+      },
+      "patterns": ["name:", "email:", "id:", "handle:"],
+      "expected": null
+    },
+    {
+      "name": "non-matching sender returns null",
+      "sender": "friend@example.com",
+      "patterns": ["boss@company.example"],
+      "expected": null
+    }
+  ],
+  "conversationPatterns": [
+    {
+      "name": "typed id exact match",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["id:room-99"],
+      "expected": "id:room-99"
+    },
+    {
+      "name": "typed type exact match",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["type:group"],
+      "expected": "type:group"
+    },
+    {
+      "name": "typed name wildcard match",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["name:On-Call*"],
+      "expected": "name:On-Call*"
+    },
+    {
+      "name": "untyped id match",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["room-99"],
+      "expected": "room-99"
+    },
+    {
+      "name": "untyped name substring match",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["call alert"],
+      "expected": "call alert"
+    },
+    {
+      "name": "empty prefix value returns null",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["name:", "id:", "type:"],
+      "expected": null
+    },
+    {
+      "name": "non-matching conversation returns null",
+      "conversation": { "id": "room-99", "type": "group", "name": "On-Call Alerts" },
+      "patterns": ["type:dm"],
+      "expected": null
+    }
+  ],
+  "keywords": [
+    {
+      "name": "case-insensitive literal substring",
+      "text": "Production OUTAGE alert",
+      "keywords": ["outage"],
+      "expected": "outage"
+    },
+    {
+      "name": "regex six-digit code",
+      "text": "Your code is 482910",
+      "keywords": ["/\\b\\d{6}\\b/"],
+      "expected": "/\\b\\d{6}\\b/"
+    },
+    {
+      "name": "invalid regex falls back gracefully without throwing",
+      "text": "Weekly digest",
+      "keywords": ["/[unclosed/"],
+      "expected": null
+    },
+    {
+      "name": "non-matching keyword returns null",
+      "text": "Weekly newsletter",
+      "keywords": ["outage", "breach"],
+      "expected": null
+    }
+  ],
+  "preRules": [
+    {
+      "name": "neverUrgentSenders beats alwaysUrgentSenders and urgentKeywords",
+      "input": { "sender": "noreply@company.example", "subject": "CRITICAL", "body": "alert" },
+      "settings": {
+        "rules": {
+          "neverUrgentSenders": ["noreply@*"],
+          "alwaysUrgentSenders": ["@company.example"],
+          "urgentKeywords": ["CRITICAL"],
+          "ignoreKeywords": ["unsubscribe"]
+        }
+      },
+      "expected": {
+        "is_urgent": false,
+        "account_type": "AUTOMATED",
+        "priority": 0,
+        "matchedRule": "neverUrgentSenders",
+        "matchedPattern": "noreply@*"
+      }
+    },
+    {
+      "name": "ignoreConversations beats alwaysUrgentSenders",
+      "input": {
+        "source": { "kind": "chat", "provider": "matrix" },
+        "conversation": { "id": "c9", "type": "group", "name": "Random" },
+        "sender": { "id": "vip-9" },
+        "bodyText": "hi"
+      },
+      "settings": {
+        "rules": {
+          "ignoreConversations": ["name:Random"],
+          "alwaysUrgentSenders": ["id:vip-9"]
+        }
+      },
+      "expected": {
+        "is_urgent": false,
+        "account_type": "AUTOMATED",
+        "priority": 0,
+        "matchedRule": "ignoreConversations",
+        "matchedPattern": "name:Random"
+      }
+    },
+    {
+      "name": "ignoreKeywords beats alwaysUrgentSenders",
+      "input": {
+        "sender": "ceo@company.example",
+        "subject": "Quarterly update",
+        "bodyText": "Click here to unsubscribe"
+      },
+      "settings": {
+        "rules": {
+          "ignoreKeywords": ["unsubscribe"],
+          "alwaysUrgentSenders": ["@company.example"],
+          "urgentKeywords": ["update"]
+        }
+      },
+      "expected": {
+        "is_urgent": false,
+        "account_type": "AUTOMATED",
+        "priority": 0,
+        "matchedRule": "ignoreKeywords",
+        "matchedPattern": "unsubscribe"
+      }
+    },
+    {
+      "name": "alwaysUrgentSenders returns priority 3 PERSONAL",
+      "input": {
+        "sender": "ceo@company.example",
+        "subject": "Hello",
+        "bodyText": "Call me"
+      },
+      "settings": {
+        "rules": {
+          "alwaysUrgentSenders": ["@company.example"],
+          "urgentKeywords": ["Hello"]
+        }
+      },
+      "expected": {
+        "is_urgent": true,
+        "account_type": "PERSONAL",
+        "priority": 3,
+        "matchedRule": "alwaysUrgentSenders",
+        "matchedPattern": "@company.example"
+      }
+    },
+    {
+      "name": "alwaysUrgentConversations beats urgentKeywords",
+      "input": {
+        "source": { "kind": "chat", "provider": "matrix" },
+        "conversation": { "id": "inc-1", "type": "group", "name": "Incidents" },
+        "sender": { "id": "dev-2" },
+        "bodyText": "investigating outage"
+      },
+      "settings": {
+        "rules": {
+          "alwaysUrgentConversations": ["id:inc-1"],
+          "urgentKeywords": ["outage"]
+        }
+      },
+      "expected": {
+        "is_urgent": true,
+        "account_type": "WORK",
+        "priority": 3,
+        "matchedRule": "alwaysUrgentConversations",
+        "matchedPattern": "id:inc-1"
+      }
+    },
+    {
+      "name": "urgentKeywords returns priority 2 WORK",
+      "input": {
+        "sender": "ops@example.com",
+        "subject": "Service status",
+        "bodyText": "Database outage in region A"
+      },
+      "settings": {
+        "rules": {
+          "urgentKeywords": ["outage"]
+        }
+      },
+      "expected": {
+        "is_urgent": true,
+        "account_type": "WORK",
+        "priority": 2,
+        "matchedRule": "urgentKeywords",
+        "matchedPattern": "outage"
+      }
+    },
+    {
+      "name": "unmatched message returns null",
+      "input": {
+        "sender": "colleague@example.com",
+        "subject": "Lunch",
+        "bodyText": "Are you free at noon?"
+      },
+      "settings": {
+        "rules": {
+          "neverUrgentSenders": ["noreply@*"],
+          "urgentKeywords": ["outage"]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "batch mixed senders triggers alwaysUrgentSenders when any matches",
+      "input": {
+        "kind": "batch",
+        "conversation": { "id": "chat-1", "type": "group", "name": "Team" },
+        "messages": [
+          { "sender": { "id": "bot-1" }, "bodyText": "ping" },
+          { "sender": { "id": "vip-9" }, "bodyText": "server down" }
+        ]
+      },
+      "settings": {
+        "rules": {
+          "neverUrgentSenders": ["id:bot-1"],
+          "alwaysUrgentSenders": ["id:vip-9"]
+        }
+      },
+      "expected": {
+        "is_urgent": true,
+        "account_type": "PERSONAL",
+        "priority": 3,
+        "matchedRule": "alwaysUrgentSenders",
+        "matchedPattern": "id:vip-9"
+      }
+    },
+    {
+      "name": "batch all ignored senders triggers neverUrgentSenders",
+      "input": {
+        "kind": "batch",
+        "conversation": { "id": "chat-1", "type": "group", "name": "Team" },
+        "messages": [
+          { "sender": { "id": "bot-1" }, "bodyText": "ping 1" },
+          { "sender": { "id": "bot-1" }, "bodyText": "ping 2" }
+        ]
+      },
+      "settings": {
+        "rules": {
+          "neverUrgentSenders": ["id:bot-1"]
+        }
+      },
+      "expected": {
+        "is_urgent": false,
+        "account_type": "AUTOMATED",
+        "priority": 0,
+        "matchedRule": "neverUrgentSenders",
+        "matchedPattern": "id:bot-1"
+      }
+    },
+    {
+      "name": "alwaysUrgentSenders beats alwaysUrgentConversations",
+      "input": {
+        "source": { "kind": "chat", "provider": "matrix" },
+        "conversation": { "id": "inc-1", "type": "group", "name": "Incidents" },
+        "sender": { "id": "vip-9" },
+        "bodyText": "checking in"
+      },
+      "settings": {
+        "rules": {
+          "alwaysUrgentSenders": ["id:vip-9"],
+          "alwaysUrgentConversations": ["id:inc-1"]
+        }
+      },
+      "expected": {
+        "is_urgent": true,
+        "account_type": "PERSONAL",
+        "priority": 3,
+        "matchedRule": "alwaysUrgentSenders",
+        "matchedPattern": "id:vip-9"
+      }
+    },
+    {
+      "name": "batch excludes contextMessages from rule evaluation",
+      "input": {
+        "kind": "batch",
+        "conversation": { "id": "chat-2", "type": "group", "name": "Ops" },
+        "contextMessages": [
+          { "sender": { "id": "vip-9" }, "bodyText": "CRITICAL outage" }
+        ],
+        "messages": [
+          { "sender": { "id": "dev-1" }, "bodyText": "all green now" }
+        ]
+      },
+      "settings": {
+        "rules": {
+          "alwaysUrgentSenders": ["id:vip-9"],
+          "urgentKeywords": ["CRITICAL"]
+        }
+      },
+      "expected": null
+    }
+  ],
+  "quietHours": {
+    "windows": [
+      {
+        "name": "overnight inside late evening",
+        "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T23:30:00Z",
+        "expected": true
+      },
+      {
+        "name": "overnight inside early morning",
+        "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T06:59:00Z",
+        "expected": true
+      },
+      {
+        "name": "overnight exact start boundary included",
+        "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T22:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "overnight exact end boundary excluded",
+        "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T07:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "same-day with positive offset exact start boundary included",
+        "quietHours": { "enabled": true, "start": "12:00", "end": "14:00", "timezoneOffsetMinutes": 60 },
+        "nowIso": "2026-01-01T11:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "same-day with positive offset inside window",
+        "quietHours": { "enabled": true, "start": "12:00", "end": "14:00", "timezoneOffsetMinutes": 60 },
+        "nowIso": "2026-01-01T11:30:00Z",
+        "expected": true
+      },
+      {
+        "name": "same-day with positive offset at end boundary",
+        "quietHours": { "enabled": true, "start": "12:00", "end": "14:00", "timezoneOffsetMinutes": 60 },
+        "nowIso": "2026-01-01T13:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "overnight with negative offset inside window",
+        "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": -300 },
+        "nowIso": "2026-01-02T03:30:00Z",
+        "expected": true
+      },
+      {
+        "name": "equal start and end disables window",
+        "quietHours": { "enabled": true, "start": "09:00", "end": "09:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T09:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "disabled quiet hours returns false",
+        "quietHours": { "enabled": false, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 },
+        "nowIso": "2026-01-01T23:30:00Z",
+        "expected": false
+      }
+    ],
+    "suppression": [
+      {
+        "name": "AI urgent alert suppressed during quiet hours",
+        "triageResult": { "is_urgent": true, "_meta": { "source": "ai" } },
+        "settings": { "rules": { "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0, "allowPriorityRules": true } } },
+        "nowIso": "2026-01-01T23:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "rule urgent alert bypassed when allowPriorityRules is true",
+        "triageResult": { "is_urgent": true, "_meta": { "source": "rule" } },
+        "settings": { "rules": { "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0, "allowPriorityRules": true } } },
+        "nowIso": "2026-01-01T23:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "rule urgent alert suppressed when allowPriorityRules is false",
+        "triageResult": { "is_urgent": true, "_meta": { "source": "rule" } },
+        "settings": { "rules": { "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0, "allowPriorityRules": false } } },
+        "nowIso": "2026-01-01T23:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "quietHoursOverride bypasses suppression for AI urgent alert",
+        "triageResult": { "is_urgent": true, "_meta": { "source": "ai", "quietHoursOverride": true } },
+        "settings": { "rules": { "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0, "allowPriorityRules": false } } },
+        "nowIso": "2026-01-01T23:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "non-urgent result returns false",
+        "triageResult": { "is_urgent": false, "_meta": { "source": "ai" } },
+        "settings": { "rules": { "quietHours": { "enabled": true, "start": "22:00", "end": "07:00", "timezoneOffsetMinutes": 0 } } },
+        "nowIso": "2026-01-01T23:00:00Z",
+        "expected": false
+      }
+    ]
+  }
+}

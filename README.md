@@ -4,13 +4,14 @@ Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/co
 
 ## Status
 
-Governance, review, security, and architecture conventions are configured; the mobile app scaffold has not yet been initialized (`.gitignore` currently includes Android/Gradle, iOS signing, and local `.env` ignores).
+Architecture, governance, security policies, and SHA-pinned `@pushin-mail/core` conformance fixtures (`conformance/`) are in place. Next up: scaffolding the 5-module Kotlin + Jetpack Compose Gradle project (`foss` default flavor for GitHub Releases and F-Droid) and running the Track 1 local AI benchmark spike.
 
 ## Scope & Principles
 
-- **Self-deploy & flat developer cost:** Runs on-device or connects to a user's self-hosted `@pushin-mail/core` deployment using BYO credentials and models.
+- **Android-first, KMP-ready dual-mode hub:** Runs standalone on-device accounts and paired self-hosted `@pushin-mail/core` servers inside one read-only Alert Hub using BYO credentials/models and flat developer cost.
+- **F-Droid-clean `foss` default:** Zero Google Play Services or ML Kit in `foss`; real-time delivery via a standalone Foreground Service and companion UnifiedPush (with a built-in E2EE ntfy-compatible WebSocket fallback).
 - **Official APIs only:** Uses official APIs and standard protocols — no ToS-breaking bridges, user-token self-bots, or OS notification scraping (including Android `NotificationListenerService`).
-- **Deterministic first, AI second:** Pre-rules, quiet hours, persistent SQLite chat burst buffering, and optional on-device decision models gate LLM calls, and urgent items deliver grouped native alerts.
+- **Deterministic first, AI second:** Pre-rules, quiet hours, persistent SQLCipher chat burst buffering, and a low-RAM Stage 1 local filter gate LLM calls, delivering grouped alerts on stable semantic channels.
 
 ## Documentation & Governance
 
