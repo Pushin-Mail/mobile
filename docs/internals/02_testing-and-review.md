@@ -13,7 +13,7 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 `conformance/*.json` is copied byte-for-byte from `@pushin-mail/core` and SHA-256 pinned in `conformance/conformance-version.json` so offline CI and F-Droid builds need neither submodules nor network access.
 
 - When the Gradle project lands, `:core-domain` pure-JVM tests load root `conformance/` directly (`sourceSets["test"].resources.srcDir(rootProject.file("conformance"))`), verify every file's SHA-256 digest against `conformance-version.json`, and execute every suite offline.
-- Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, or E2EE framing, and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm `conformance-version.json` pins an immutable merged commit SHA on `Pushin-Mail/core` `main` (unmerged local pins carry `"status": "unmerged-local-pin"` until the core PR lands).
+- Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, E2EE framing, or the email provider catalog (`email-providers.json`), and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm `conformance-version.json` pins an immutable merged commit SHA on `Pushin-Mail/core` `main` (unmerged local pins carry `"status": "unmerged-local-pin"` until the core PR lands).
 
 ## Three-layer verification
 

@@ -1,0 +1,889 @@
+{
+  "catalogVersion": "1.0",
+  "providers": [
+    {
+      "id": "gmail",
+      "label": "Gmail / Google Workspace",
+      "tier": "primary",
+      "domains": [
+        "gmail.com",
+        "googlemail.com"
+      ],
+      "mxPatterns": [
+        "*.google.com",
+        "*.googlemail.com",
+        "aspmx.l.google.com"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.gmail.com",
+          "port": 993,
+          "tls": true,
+          "helpUrl": "https://myaccount.google.com/apppasswords",
+          "note": "Requires 2-Step Verification. Zero Google Cloud setup and no 7-day token expiry."
+        },
+        {
+          "mode": "oauth_pkce",
+          "connectorType": "gmail",
+          "readOnly": true,
+          "scopes": [
+            "https://www.googleapis.com/auth/gmail.readonly"
+          ],
+          "mobileLocalOnlyGuardrail": true,
+          "coreRequiresByoClientId": true,
+          "testingModeExpiryDays": 7,
+          "helpUrl": "https://console.cloud.google.com/apis/credentials",
+          "note": "Uses Gmail REST gmail.readonly (never IMAP XOAUTH2). Google Cloud Testing mode expires refresh tokens every 7 days."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "outlook",
+      "label": "Outlook / Hotmail / Microsoft 365",
+      "tier": "primary",
+      "domains": [
+        "outlook.com",
+        "hotmail.com",
+        "live.com",
+        "msn.com",
+        "outlook.co.uk",
+        "hotmail.co.uk"
+      ],
+      "mxPatterns": [
+        "*.mail.protection.outlook.com",
+        "*.olc.protection.outlook.com"
+      ],
+      "methods": [
+        {
+          "mode": "oauth_device_code",
+          "connectorType": "ms_graph",
+          "readOnly": true,
+          "scopes": [
+            "https://graph.microsoft.com/Mail.Read",
+            "offline_access"
+          ],
+          "helpUrl": "https://microsoft.com/devicelogin",
+          "note": "Uses Microsoft Graph Mail.Read with zero redirect URI setup."
+        },
+        {
+          "mode": "oauth_pkce",
+          "connectorType": "ms_graph",
+          "readOnly": true,
+          "scopes": [
+            "https://graph.microsoft.com/Mail.Read",
+            "offline_access"
+          ],
+          "helpUrl": "https://entra.microsoft.com/",
+          "note": "Use for mobile public-client PKCE or enterprise M365 tenants that restrict device code flow."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "icloud",
+      "label": "Apple iCloud Mail",
+      "tier": "primary",
+      "domains": [
+        "icloud.com",
+        "me.com",
+        "mac.com"
+      ],
+      "mxPatterns": [
+        "*.mail.icloud.com"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.mail.me.com",
+          "port": 993,
+          "tls": true,
+          "helpUrl": "https://account.apple.com/account/manage",
+          "note": "Apple provides no third-party IMAP OAuth. Generate an App-Specific Password in your Apple Account."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "yahoo",
+      "label": "Yahoo Mail",
+      "tier": "primary",
+      "domains": [
+        "yahoo.com",
+        "ymail.com",
+        "rocketmail.com",
+        "yahoo.co.uk",
+        "yahoo.ca",
+        "yahoo.fr",
+        "yahoo.de",
+        "yahoo.co.jp"
+      ],
+      "mxPatterns": [
+        "*.yahoodns.net"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.mail.yahoo.com",
+          "port": 993,
+          "tls": true,
+          "helpUrl": "https://login.yahoo.com/myaccount/security/app-password",
+          "note": "Yahoo restricts third-party mail OAuth scopes to vetted partners. Use a Yahoo App Password."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "aol",
+      "label": "AOL Mail",
+      "tier": "primary",
+      "domains": [
+        "aol.com",
+        "aim.com"
+      ],
+      "mxPatterns": [
+        "*.aol.com",
+        "mx-aol.mail.gm0.yahoodns.net"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.aol.com",
+          "port": 993,
+          "tls": true,
+          "helpUrl": "https://login.aol.com/myaccount/security/app-password",
+          "note": "Generate an AOL App Password in Account Security."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "fastmail",
+      "label": "Fastmail",
+      "tier": "primary",
+      "domains": [
+        "fastmail.com",
+        "fastmail.fm",
+        "fastmail.net",
+        "fastmail.org",
+        "fastmail.us",
+        "messagingengine.com"
+      ],
+      "mxPatterns": [
+        "*.messagingengine.com"
+      ],
+      "methods": [
+        {
+          "mode": "jmap_token",
+          "connectorType": "jmap",
+          "readOnly": true,
+          "origin": "https://api.fastmail.com",
+          "helpUrl": "https://app.fastmail.com/settings/security/tokens",
+          "note": "Create a read-only JMAP API token (Mail read-only scope)."
+        },
+        {
+          "mode": "oauth_pkce",
+          "connectorType": "jmap",
+          "readOnly": true,
+          "origin": "https://api.fastmail.com",
+          "scopes": [
+            "urn:ietf:params:jmap:core",
+            "urn:ietf:params:jmap:mail"
+          ],
+          "mobileZeroRegistration": true,
+          "helpUrl": "https://www.fastmail.com/for-developers/",
+          "note": "Native mobile PKCE needs no client registration; web redirects require Fastmail OAuth registration."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "zoho",
+      "label": "Zoho Mail",
+      "tier": "primary",
+      "domains": [
+        "zoho.com",
+        "zohomail.com",
+        "zoho.eu",
+        "zohomail.eu",
+        "zoho.in",
+        "zohomail.in",
+        "zoho.com.au",
+        "zohomail.com.au",
+        "zoho.jp",
+        "zohocloud.ca"
+      ],
+      "mxPatterns": [
+        "*.zoho.com",
+        "*.zoho.eu",
+        "*.zoho.in",
+        "*.zoho.com.au",
+        "*.zoho.jp",
+        "*.zohocloud.ca"
+      ],
+      "regions": [
+        "com",
+        "eu",
+        "in",
+        "au",
+        "jp",
+        "ca"
+      ],
+      "methods": [
+        {
+          "mode": "oauth_pkce",
+          "connectorType": "zoho",
+          "readOnly": true,
+          "scopes": [
+            "ZohoMail.messages.READ",
+            "ZohoMail.accounts.READ",
+            "ZohoMail.folders.READ"
+          ],
+          "coreRequiresByoClientId": true,
+          "helpUrl": "https://api-console.zoho.com/",
+          "note": "Select your Zoho data center region. Zoho Mail REST uses scheduled polling (no native inbox webhooks)."
+        },
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imappro.zoho.com",
+          "port": 993,
+          "tls": true,
+          "helpUrl": "https://accounts.zoho.com/home#security/security_pwd",
+          "note": "Enable IMAP Access in Zoho Mail settings and use an Application-Specific Password."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "proton_bridge",
+      "label": "Proton Mail Bridge (Local)",
+      "tier": "primary",
+      "domains": [],
+      "mxPatterns": [],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "127.0.0.1",
+          "port": 1143,
+          "tls": false,
+          "helpUrl": "https://proton.me/mail/bridge",
+          "note": "Requires desktop Proton Mail Bridge running on the same host (Node/Docker self-hosted only)."
+        }
+      ],
+      "runtimes": [
+        "node"
+      ]
+    },
+    {
+      "id": "migadu",
+      "label": "Migadu",
+      "tier": "preset",
+      "domains": [
+        "migadu.com"
+      ],
+      "mxPatterns": [
+        "*.migadu.com"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.migadu.com",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "mailbox_org",
+      "label": "Mailbox.org",
+      "tier": "preset",
+      "domains": [
+        "mailbox.org"
+      ],
+      "mxPatterns": [
+        "*.mailbox.org"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.mailbox.org",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "posteo",
+      "label": "Posteo",
+      "tier": "preset",
+      "domains": [
+        "posteo.de",
+        "posteo.net",
+        "posteo.org"
+      ],
+      "mxPatterns": [
+        "*.posteo.de"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "posteo.de",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "gmx",
+      "label": "GMX Mail",
+      "tier": "preset",
+      "domains": [
+        "gmx.com",
+        "gmx.net",
+        "gmx.de",
+        "gmx.at",
+        "gmx.ch"
+      ],
+      "mxPatterns": [
+        "*.gmx.net",
+        "*.gmx.com"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.gmx.net",
+          "port": 993,
+          "tls": true,
+          "note": "Enable IMAP in GMX settings; some cloud egress IPs may be blocked."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "web_de",
+      "label": "WEB.DE",
+      "tier": "preset",
+      "domains": [
+        "web.de"
+      ],
+      "mxPatterns": [
+        "*.web.de"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.web.de",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "yandex",
+      "label": "Yandex Mail",
+      "tier": "preset",
+      "domains": [
+        "yandex.com",
+        "yandex.ru",
+        "ya.ru"
+      ],
+      "mxPatterns": [
+        "*.yandex.net",
+        "*.yandex.ru"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.yandex.com",
+          "port": 993,
+          "tls": true,
+          "note": "Enable IMAP and generate an App Password in Yandex ID security settings."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "mail_ru",
+      "label": "Mail.ru",
+      "tier": "preset",
+      "domains": [
+        "mail.ru",
+        "inbox.ru",
+        "list.ru",
+        "bk.ru"
+      ],
+      "mxPatterns": [
+        "*.mail.ru"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.mail.ru",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "purelymail",
+      "label": "Purelymail",
+      "tier": "preset",
+      "domains": [
+        "purelymail.com"
+      ],
+      "mxPatterns": [
+        "*.purelymail.com"
+      ],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "host": "imap.purelymail.com",
+          "port": 993,
+          "tls": true
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "custom_jmap",
+      "label": "Custom JMAP Server",
+      "tier": "preset",
+      "domains": [],
+      "mxPatterns": [],
+      "methods": [
+        {
+          "mode": "jmap_token",
+          "connectorType": "jmap",
+          "readOnly": true,
+          "note": "Works with Stalwart, Cyrus, and any RFC 8620/8621 JMAP server."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "custom_imap",
+      "label": "Custom IMAP Server",
+      "tier": "preset",
+      "domains": [],
+      "mxPatterns": [],
+      "methods": [
+        {
+          "mode": "app_password",
+          "connectorType": "imap",
+          "readOnly": true,
+          "port": 993,
+          "tls": true,
+          "note": "Read-only IMAP EXAMINE + BODY.PEEK[] over TLS."
+        }
+      ],
+      "runtimes": [
+        "cloudflare",
+        "node",
+        "vercel",
+        "deno",
+        "mobile"
+      ]
+    },
+    {
+      "id": "proton_direct",
+      "label": "Proton Mail (Direct)",
+      "tier": "unsupported",
+      "domains": [
+        "proton.me",
+        "protonmail.com",
+        "pm.me",
+        "protonmail.ch"
+      ],
+      "mxPatterns": [
+        "*.protonmail.ch",
+        "mail.protonmail.ch"
+      ],
+      "methods": [],
+      "runtimes": [],
+      "unsupportedReason": "Proton Mail requires end-to-end encrypted Bridge access. Use Proton Mail Bridge on self-hosted Node/Docker, or email forwarding."
+    },
+    {
+      "id": "tuta",
+      "label": "Tuta (Tutanota)",
+      "tier": "unsupported",
+      "domains": [
+        "tuta.com",
+        "tuta.io",
+        "tutanota.com",
+        "tutanota.de"
+      ],
+      "mxPatterns": [
+        "*.tutanota.de",
+        "*.tuta.io"
+      ],
+      "methods": [],
+      "runtimes": [],
+      "unsupportedReason": "Tuta uses a closed protocol with no official IMAP, JMAP, or REST API."
+    },
+    {
+      "id": "hey",
+      "label": "HEY",
+      "tier": "unsupported",
+      "domains": [
+        "hey.com"
+      ],
+      "mxPatterns": [
+        "*.hey.com"
+      ],
+      "methods": [],
+      "runtimes": [],
+      "unsupportedReason": "HEY provides no official third-party IMAP, JMAP, or REST mail API. Use forwarding instead."
+    }
+  ],
+  "domainLookupCases": [
+    {
+      "name": "gmail primary",
+      "domain": "gmail.com",
+      "expectedProviderId": "gmail",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "googlemail alias",
+      "domain": "GOOGLEMAIL.COM",
+      "expectedProviderId": "gmail",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "outlook primary",
+      "domain": "outlook.com",
+      "expectedProviderId": "outlook",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "hotmail alias",
+      "domain": "hotmail.com",
+      "expectedProviderId": "outlook",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "icloud primary",
+      "domain": "icloud.com",
+      "expectedProviderId": "icloud",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "me.com alias",
+      "domain": "me.com",
+      "expectedProviderId": "icloud",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "yahoo primary",
+      "domain": "yahoo.com",
+      "expectedProviderId": "yahoo",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "ymail alias",
+      "domain": "ymail.com",
+      "expectedProviderId": "yahoo",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "aol primary",
+      "domain": "aol.com",
+      "expectedProviderId": "aol",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "fastmail primary",
+      "domain": "fastmail.com",
+      "expectedProviderId": "fastmail",
+      "expectedTier": "primary"
+    },
+    {
+      "name": "zoho eu region",
+      "domain": "zoho.eu",
+      "expectedProviderId": "zoho",
+      "expectedTier": "primary",
+      "expectedRegion": "eu"
+    },
+    {
+      "name": "zoho in region",
+      "domain": "zohomail.in",
+      "expectedProviderId": "zoho",
+      "expectedTier": "primary",
+      "expectedRegion": "in"
+    },
+    {
+      "name": "zoho com region",
+      "domain": "zoho.com",
+      "expectedProviderId": "zoho",
+      "expectedTier": "primary",
+      "expectedRegion": "com"
+    },
+    {
+      "name": "migadu preset",
+      "domain": "migadu.com",
+      "expectedProviderId": "migadu",
+      "expectedTier": "preset"
+    },
+    {
+      "name": "yandex preset",
+      "domain": "yandex.com",
+      "expectedProviderId": "yandex",
+      "expectedTier": "preset"
+    },
+    {
+      "name": "mail.ru preset",
+      "domain": "mail.ru",
+      "expectedProviderId": "mail_ru",
+      "expectedTier": "preset"
+    },
+    {
+      "name": "proton unsupported direct",
+      "domain": "proton.me",
+      "expectedProviderId": "proton_direct",
+      "expectedTier": "unsupported"
+    },
+    {
+      "name": "tuta unsupported",
+      "domain": "tuta.com",
+      "expectedProviderId": "tuta",
+      "expectedTier": "unsupported"
+    },
+    {
+      "name": "hey unsupported",
+      "domain": "hey.com",
+      "expectedProviderId": "hey",
+      "expectedTier": "unsupported"
+    },
+    {
+      "name": "unknown custom domain",
+      "domain": "custom.example.org",
+      "expectedProviderId": null
+    }
+  ],
+  "mxLookupCases": [
+    {
+      "name": "google workspace mx",
+      "mxHosts": [
+        "aspmx.l.google.com",
+        "alt1.aspmx.l.google.com"
+      ],
+      "expectedProviderId": "gmail"
+    },
+    {
+      "name": "microsoft 365 mx",
+      "mxHosts": [
+        "example-com.mail.protection.outlook.com"
+      ],
+      "expectedProviderId": "outlook"
+    },
+    {
+      "name": "fastmail custom domain mx",
+      "mxHosts": [
+        "in1-smtp.messagingengine.com"
+      ],
+      "expectedProviderId": "fastmail"
+    },
+    {
+      "name": "zoho eu custom domain mx",
+      "mxHosts": [
+        "mx.zoho.eu"
+      ],
+      "expectedProviderId": "zoho",
+      "expectedRegion": "eu"
+    },
+    {
+      "name": "zoho in custom domain mx",
+      "mxHosts": [
+        "mx2.zoho.in"
+      ],
+      "expectedProviderId": "zoho",
+      "expectedRegion": "in"
+    },
+    {
+      "name": "icloud custom domain mx",
+      "mxHosts": [
+        "mx01.mail.icloud.com"
+      ],
+      "expectedProviderId": "icloud"
+    },
+    {
+      "name": "migadu custom domain mx",
+      "mxHosts": [
+        "aspmx1.migadu.com"
+      ],
+      "expectedProviderId": "migadu"
+    },
+    {
+      "name": "unknown mx",
+      "mxHosts": [
+        "mail.selfhosted.example.org"
+      ],
+      "expectedProviderId": null
+    }
+  ],
+  "autoconfigXmlCases": [
+    {
+      "name": "valid ssl imap autoconfig",
+      "xml": "<clientConfig version=\"1.1\"><emailProvider id=\"example.org\"><incomingServer type=\"imap\"><hostname>imap.example.org</hostname><port>993</port><socketType>SSL</socketType><authentication>password-cleartext</authentication></incomingServer></emailProvider></clientConfig>",
+      "expected": {
+        "protocol": "imap",
+        "host": "imap.example.org",
+        "port": 993,
+        "tls": true,
+        "starttls": false,
+        "authentication": "password-cleartext"
+      }
+    },
+    {
+      "name": "valid starttls imap autoconfig",
+      "xml": "<clientConfig version=\"1.1\"><emailProvider id=\"example.net\"><incomingServer type=\"imap\"><hostname>mail.example.net</hostname><port>143</port><socketType>STARTTLS</socketType></incomingServer></emailProvider></clientConfig>",
+      "expected": {
+        "protocol": "imap",
+        "host": "mail.example.net",
+        "port": 143,
+        "tls": false,
+        "starttls": true,
+        "authentication": "password-cleartext"
+      }
+    },
+    {
+      "name": "pop3-only rejected",
+      "xml": "<clientConfig version=\"1.1\"><emailProvider id=\"pop.example.com\"><incomingServer type=\"pop3\"><hostname>pop.example.com</hostname><port>995</port><socketType>SSL</socketType></incomingServer></emailProvider></clientConfig>",
+      "expected": null
+    },
+    {
+      "name": "malformed xml rejected",
+      "xml": "<html><body>not autoconfig</body></html>",
+      "expected": null
+    }
+  ]
+}
