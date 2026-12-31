@@ -9,7 +9,7 @@ Architecture, governance, security policies, and SHA-pinned `@pushin-mail/core` 
 ## Scope & Principles
 
 - **Android-first, KMP-ready dual-mode hub:** Runs standalone on-device accounts and paired self-hosted `@pushin-mail/core` servers inside one read-only Alert Hub using BYO credentials/models and flat developer cost.
-- **F-Droid-clean `foss` default:** Zero Google Play Services or ML Kit in `foss`; real-time delivery via a standalone Foreground Service and companion UnifiedPush (with a built-in E2EE ntfy-compatible WebSocket fallback).
+- **F-Droid-clean `foss` default:** Zero Google Play Services or ML Kit in `foss`; real-time delivery via an on-demand standalone Foreground Service (with a clean-status-bar periodic mode) and companion UnifiedPush (with a built-in E2EE ntfy-compatible WebSocket fallback).
 - **Official APIs only:** Uses official APIs and standard protocols — no ToS-breaking bridges, user-token self-bots, or OS notification scraping (including Android `NotificationListenerService`).
 - **Deterministic first, AI second:** Pre-rules, quiet hours, persistent SQLCipher chat burst buffering, and a low-RAM Stage 1 local filter gate LLM calls, delivering grouped alerts on stable semantic channels.
 
