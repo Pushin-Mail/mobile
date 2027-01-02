@@ -189,7 +189,7 @@ public class ConversationBuffer(
 
     public suspend fun recordAlert(key: String, priority: Int) {
         val atMs = now()
-        storage.update(key) { state -> applyRecordAlert(state, priority, atMs) }
+        storage.update(key) { state -> applyRecordAlert(state, priority, config, atMs) }
     }
 
     private suspend fun flushInternal(

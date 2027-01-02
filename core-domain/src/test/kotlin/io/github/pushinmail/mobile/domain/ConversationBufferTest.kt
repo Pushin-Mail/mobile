@@ -314,6 +314,22 @@ class ConversationBufferTest {
     }
 
     @Test
+    fun `a worker with a slightly older clock cannot steal a live claim`() = runBlocking {
+        val storage = FakeConversationBufferStorage()
+        val key = conversationKey("acc-1", "room-1")
+        val delivered = mutableListOf<String>()
+        val late = ConversationBuffer(storage, BufferConfig(), { 1_000_000L }, { "late" }) { delivered += "late" }
+        val live = ConversationBuffer(storage, BufferConfig(), { 1_000_001L }, { "live" }) {
+            delivered += "live"
+            assertNull(late.flush(key))
+            assertTrue(late.flushDue().isEmpty())
+        }
+        live.ingest(chat("m1", "msg"))
+        live.flush(key)
+        assertEquals(listOf("live"), delivered)
+    }
+
+    @Test
     fun `a clock that moves back does not extend the alert cooldown`() {
         val state = ConversationState(
             accountId = "a",
@@ -325,6 +341,8 @@ class ConversationBufferTest {
         val config = BufferConfig(alertCooldownMs = 60_000L)
         assertTrue(evaluateAlertCooldown(state, 1, config, atMs = 1_000_001L).suppressed)
         assertTrue(!evaluateAlertCooldown(state, 1, config, atMs = 500_000L).suppressed)
+        assertEquals(500_000L, applyRecordAlert(state, 1, config, atMs = 500_000L).state?.lastAlertedAt)
+        assertEquals(1_000_000L, applyRecordAlert(state, 1, config, atMs = 999_999L).state?.lastAlertedAt)
     }
 
     @Test

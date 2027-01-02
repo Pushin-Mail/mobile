@@ -116,8 +116,8 @@ internal class JsClassReader(
         val negated = readNegation()
         val members = readMembers()
         return when {
-            members.isEmpty() -> if (negated) JS_ANY_CHARACTER else "(?!)"
-            negated -> "(?![$members])$JS_ANY_CHARACTER"
+            members.isEmpty() -> if (negated) JS_ANY_CHARACTER else "(?:(?!))"
+            negated -> "(?:(?![$members])$JS_ANY_CHARACTER)"
             else -> "[$members]"
         }
     }

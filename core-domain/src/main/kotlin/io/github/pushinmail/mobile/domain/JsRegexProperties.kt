@@ -21,6 +21,9 @@ private val binaryProperties: Map<String, String> = mapOf(
     "Lower" to "IsLowercase",
     "Uppercase" to "IsUppercase",
     "Upper" to "IsUppercase",
+    "Emoji" to "IsEmoji",
+    "Emoji_Presentation" to "IsEmoji_Presentation",
+    "Extended_Pictographic" to "IsExtended_Pictographic",
     "Ideographic" to "IsIdeographic",
     "Ideo" to "IsIdeographic"
 )

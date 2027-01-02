@@ -1,6 +1,7 @@
 package io.github.pushinmail.mobile.domain
 
 private const val MIN_RETRY_DELAY_MS = 1_000L
+private const val CLOCK_TOLERANCE = 2
 
 internal sealed interface IngestTransition {
     data class Dropped(val reason: String) : IngestTransition
@@ -216,11 +217,12 @@ internal fun evaluateAlertCooldown(
 internal fun applyRecordAlert(
     state: ConversationState?,
     priority: Int,
+    config: BufferConfig,
     atMs: Long
 ): StateChange<Unit> {
     if (state == null) return StateChange(null, Unit)
     val currentLast = state.lastAlertedAt
-    return if (currentLast == null || atMs >= currentLast) {
+    return if (currentLast == null || atMs >= currentLast || currentLast - atMs > config.claimLeaseMs) {
         StateChange(state.copy(lastAlertedAt = atMs, lastAlertPriority = priority), Unit)
     } else {
         StateChange(state, Unit)
@@ -236,7 +238,7 @@ internal fun dueAt(state: ConversationState?, config: BufferConfig, atMs: Long):
         else -> return null
     }
     val longestWait = if (inFlight != null) config.claimLeaseMs else maxOf(config.debounceMs, MIN_RETRY_DELAY_MS)
-    val clockMovedBack = scheduledAt > atMs + longestWait.coerceAtLeast(0L)
+    val clockMovedBack = scheduledAt > atMs + CLOCK_TOLERANCE * longestWait.coerceAtLeast(0L)
     return if (clockMovedBack) atMs else scheduledAt
 }
 
