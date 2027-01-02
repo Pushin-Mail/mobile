@@ -346,6 +346,26 @@ class ConversationBufferTest {
     }
 
     @Test
+    fun `a clock that moves back slightly keeps the alert cooldown on`() {
+        val config = BufferConfig(alertCooldownMs = 60_000L)
+        val state = ConversationState(
+            accountId = "a",
+            source = MessageSource("chat", "matrix"),
+            conversation = Conversation("c", "dm"),
+            lastAlertedAt = 1_000_000L,
+            lastAlertPriority = 2
+        )
+        listOf(1_000_000L - config.claimLeaseMs, 940_000L, 941_000L).forEach { atMs ->
+            assertTrue(evaluateAlertCooldown(state, 1, config, atMs).suppressed)
+            assertTrue(evaluateAlertCooldown(state, 3, config, atMs).escalated)
+        }
+        val pastTolerance = 1_000_000L - config.claimLeaseMs - 1L
+        assertTrue(!evaluateAlertCooldown(state, 1, config, pastTolerance).suppressed)
+        val recorded = applyRecordAlert(state, 1, config, pastTolerance).state
+        assertTrue(evaluateAlertCooldown(recorded, 1, config, pastTolerance + 1_000L).suppressed)
+    }
+
+    @Test
     fun `ingest cuts the body before rules and storage see it`() = runBlocking {
         val storage = FakeConversationBufferStorage()
         val buffer = ConversationBuffer(storage, BufferConfig(), { 1_000L }, { "c1" }) {}

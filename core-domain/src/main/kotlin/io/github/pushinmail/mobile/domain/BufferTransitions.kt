@@ -197,7 +197,10 @@ internal fun evaluateAlertCooldown(
     val lastAlertedAt = state?.lastAlertedAt
     val lastAlertPriority = state?.lastAlertPriority
     val cooldownMs = config.alertCooldownMs
-    if (cooldownMs <= 0L || lastAlertedAt == null || atMs < lastAlertedAt || atMs - lastAlertedAt >= cooldownMs) {
+    val expired = lastAlertedAt == null ||
+        alertIsFromTheFuture(lastAlertedAt, config, atMs) ||
+        atMs - lastAlertedAt >= cooldownMs
+    if (cooldownMs <= 0L || expired) {
         return CooldownDecision(
             suppressed = false,
             escalated = false,
@@ -222,12 +225,15 @@ internal fun applyRecordAlert(
 ): StateChange<Unit> {
     if (state == null) return StateChange(null, Unit)
     val currentLast = state.lastAlertedAt
-    return if (currentLast == null || atMs >= currentLast || currentLast - atMs > config.claimLeaseMs) {
+    return if (currentLast == null || atMs >= currentLast || alertIsFromTheFuture(currentLast, config, atMs)) {
         StateChange(state.copy(lastAlertedAt = atMs, lastAlertPriority = priority), Unit)
     } else {
         StateChange(state, Unit)
     }
 }
+
+private fun alertIsFromTheFuture(lastAlertedAt: Long, config: BufferConfig, atMs: Long): Boolean =
+    lastAlertedAt - atMs > config.claimLeaseMs
 
 internal fun dueAt(state: ConversationState?, config: BufferConfig, atMs: Long): Long? {
     if (state == null) return null
