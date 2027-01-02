@@ -1,5 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Pushin Mail</string>
-    <string name="home_empty">No accounts yet.</string>
+
+    <string name="channel_critical_name">Critical alerts</string>
+    <string name="channel_critical_description">Messages that need you right away. They can appear on top of other apps.</string>
+    <string name="channel_urgent_name">Urgent alerts</string>
+    <string name="channel_urgent_description">Messages that match what you asked to hear about.</string>
+    <string name="channel_quiet_name">Quiet alerts</string>
+    <string name="channel_quiet_description">Lower-priority messages, shown without sound.</string>
+    <string name="channel_sync_name">Background sync</string>
+    <string name="channel_sync_description">Shown only while an instant connection is open. Safe to turn off.</string>
+
+    <string name="sync_notification_title">Checking for messages</string>
+    <string name="alert_untitled">New message</string>
+    <string name="alert_hidden_title">New alert</string>
+    <plurals name="alert_group_title">
+        <item quantity="one">%1$d alert</item>
+        <item quantity="other">%1$d alerts</item>
+    </plurals>
+    <string name="action_not_urgent">Not Urgent</string>
+    <string name="action_mute_thread">Mute Thread</string>
+
+    <string name="home_empty">No alerts yet.</string>
+    <string name="home_loading">Opening your alerts…</string>
+    <string name="home_blocked_title">Notifications are off</string>
+    <string name="home_blocked_text">Alerts are saved here, but Android isn\'t showing them.</string>
+    <string name="home_blocked_action">Turn on notifications</string>
+    <string name="home_keystore_title">This phone stores keys in software</string>
+    <string name="home_keystore_text">It has no secure hardware for app keys. Pushin Mail still encrypts your data, but someone with full control of this phone could reach it more easily.</string>
+    <string name="home_keystore_action">Got it</string>
+    <string name="home_lock_title">Lock this app</string>
+    <string name="home_lock_text">Ask for your fingerprint, face or screen lock to open the app. Alerts keep arriving while it\'s locked.</string>
+    <string name="home_lock_unavailable">Set a screen lock on this phone to use this.</string>
+
+    <string name="storage_lost_title">Saved data can\'t be read</string>
+    <string name="storage_lost_text">The key that protects it is gone from this phone. You can erase the saved data and connect your accounts again. Your mail isn\'t affected.</string>
+    <string name="storage_lost_action">Erase and start over</string>
+    <string name="storage_failed_title">Saved data didn\'t open</string>
+    <string name="storage_failed_text">Nothing was deleted. Try again, or restart the phone if this keeps happening.</string>
+    <string name="storage_failed_action">Try again</string>
+
+    <string name="lock_title">Pushin Mail is locked</string>
+    <string name="lock_action">Unlock</string>
 </resources>
