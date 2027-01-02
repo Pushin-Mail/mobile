@@ -5,17 +5,21 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pushinmail.mobile.data.secrets.SecretScope
 import io.github.pushinmail.mobile.data.secrets.SecretValue
 import io.github.pushinmail.mobile.data.storage.AlertRepository
+import io.github.pushinmail.mobile.data.storage.NewPairing
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.ServerSecret
 import io.github.pushinmail.mobile.data.storage.ServerStatus
+import io.github.pushinmail.mobile.data.storage.SyncCursorEntity
 import io.github.pushinmail.mobile.notifications.AlertDelivery
 import io.github.pushinmail.mobile.notifications.AlertNotifier
 import io.github.pushinmail.mobile.notifications.createAlertChannels
 import io.github.pushinmail.mobile.servers.FeedResult
 import io.github.pushinmail.mobile.servers.ServerFeed
 import java.io.IOException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,10 +53,8 @@ class ServerFeedTest {
     fun close() = database.close()
 
     private suspend fun connect(host: String, device: String = host): String {
-        val slot = servers.reserve("https://$host", device, host)
-        servers.saveSecret(slot.sourceId, ServerSecret.API_TOKEN, SecretValue.ofText(PHONE_TOKEN))
-        servers.connect(slot)
-        return slot.sourceId
+        val secrets = mapOf(ServerSecret.API_TOKEN to SecretValue.ofText(PHONE_TOKEN))
+        return servers.connect(NewPairing("https://$host", device, host, secrets))
     }
 
     private fun feed(core: FakeCoreServer) =
@@ -208,6 +210,50 @@ class ServerFeedTest {
         assertEquals(false, servers.recordUnauthorized(stale))
         assertEquals(ServerStatus.CONNECTED, servers.find(source)?.status)
         assertNull(servers.find(source)?.unauthorizedSince)
+    }
+
+    @Test
+    fun `a refresh from before pairing again saves nothing`() = runTest {
+        val core = FakeCoreServer().apply { history += entry(1, now) }
+        val source = connect("core.example.com", device = "dev_old")
+        core.beforeReply = {
+            database.pairedServers().markNeedsPairing(source, "dev_old")
+            assertEquals(source, connect("core.example.com", device = "dev_new"))
+        }
+        feed(core).refresh(source)
+        assertEquals(0, delivered().size)
+        assertNull(database.sources().cursor(source, "alerts"))
+    }
+
+    @Test
+    fun `an overlapping older refresh never moves the position back`() = runTest {
+        val core = FakeCoreServer().apply { history += entry(1, now) }
+        val source = connect("core.example.com")
+        core.beforeReply = {
+            core.beforeReply = {}
+            database.sources().saveCursor(SyncCursorEntity(source, "alerts", "al_0001", now))
+        }
+        feed(core).refresh(source)
+        assertEquals("al_0001", database.sources().cursor(source, "alerts"))
+    }
+
+    @Test
+    fun `unpairing waits for a notification that is being shown and then clears it`() = runTest {
+        val source = connect("core.example.com")
+        var removal: Job? = null
+        val delivery = AlertDelivery(database, { alert, channel ->
+            removal = launch {
+                AlertDelivery.withoutNotifying {
+                    servers.remove(source)
+                    notifier.dismissSource(source)
+                }
+            }
+            notifier.post(alert, channel)
+        }) { now }
+        delivery.deliver(testAlert("late", source = source))
+        checkNotNull(removal).join()
+        assertEquals(emptySet<String>(), titles())
+        assertEquals(0, delivered().size)
     }
 
     @Test

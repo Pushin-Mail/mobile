@@ -77,7 +77,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             item { Text(stringResource(R.string.home_empty), Modifier.testTag("home_empty")) }
         }
         items(
-            items = state.alerts.orEmpty().filterNot { it == state.opened },
+            items = state.alerts.orEmpty().filterNot { it.sourceId == state.opened?.sourceId && it.alertId == state.opened.alertId },
             key = { "${it.sourceId.length}:${it.sourceId}:${it.alertId}" }
         ) { AlertCard(it, state.sourceLabels[it.sourceId], actions, opened = false) }
     }

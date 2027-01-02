@@ -84,7 +84,7 @@ class CompanionClient(private val http: HttpClient) {
 
     private suspend fun <T : Any> readReply(response: HttpResponse, parse: (JsonObject) -> T?): CompanionResult<T> {
         val failure = when (val status = response.status.value) {
-            401, 403 -> CompanionFailure.UNAUTHORIZED
+            401 -> CompanionFailure.UNAUTHORIZED
             404 -> CompanionFailure.NOT_FOUND
             503 -> CompanionFailure.SERVER_NOT_READY
             408, 425, 429 -> CompanionFailure.SERVER_ERROR

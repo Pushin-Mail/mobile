@@ -89,6 +89,9 @@ class AlertDelivery(
 
     companion object {
         private val notifying = Mutex()
+
+        suspend fun <T> withoutNotifying(change: suspend () -> T): T = notifying.withLock { change() }
+
         const val MAX_LATE_DELIVERY_MS = 24L * 60 * 60 * 1000
     }
 }

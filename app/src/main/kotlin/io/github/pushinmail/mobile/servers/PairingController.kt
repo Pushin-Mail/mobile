@@ -1,6 +1,7 @@
 package io.github.pushinmail.mobile.servers
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
@@ -16,6 +17,7 @@ import io.github.pushinmail.mobile.connectors.companion.parsePairingCode
 import io.github.pushinmail.mobile.ui.PairingActions
 import io.github.pushinmail.mobile.ui.PairingStep
 import io.github.pushinmail.mobile.ui.messageFor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class PairingController(
@@ -30,8 +32,10 @@ class PairingController(
     val actions = PairingActions(
         scan = ::scan,
         paste = ::paste,
-        readCode = ::readCode,
-        cameraUnavailable = { screen().pairing = PairingStep.Start(R.string.pairing_problem_camera) },
+        readCode = { text -> if (screen().pairing == PairingStep.Scanning) readCode(text) },
+        cameraUnavailable = {
+            if (screen().pairing == PairingStep.Scanning) screen().pairing = PairingStep.Start(R.string.pairing_problem_camera)
+        },
         connect = ::connect,
         close = { screen().pairing = PairingStep.Closed }
     )
@@ -68,8 +72,11 @@ class PairingController(
     }
 
     private fun clearClipboard() {
+        val clipboard = activity.getSystemService(ClipboardManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            activity.getSystemService(ClipboardManager::class.java).clearPrimaryClip()
+            clipboard.clearPrimaryClip()
+        } else {
+            clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
         }
     }
 
@@ -78,7 +85,7 @@ class PairingController(
         val state = screen()
         if (state.pairing !is PairingStep.Confirm) return
         state.pairing = PairingStep.Connecting(code.serverHost, waiting = false)
-        target.scope.launch {
+        target.scope.launch(Dispatchers.Main) {
             val outcome = target.open()?.let { database ->
                 target.pairing(database).pair(code, deviceName()) {
                     state.pairing = PairingStep.Connecting(code.serverHost, waiting = true)

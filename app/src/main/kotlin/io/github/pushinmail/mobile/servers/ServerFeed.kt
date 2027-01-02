@@ -42,7 +42,7 @@ class ServerFeed(
             cursor = result.value.nextCursor
             if (cursor == null || result.value.reaches(reached)) break
         }
-        save(sourceId, collected)
+        save(server, collected)
         delivery.deliverPending()
         return FeedResult.UPDATED
     }
@@ -82,7 +82,10 @@ class ServerFeed(
 
     private fun AlertPage.reaches(alertId: String?): Boolean = alertId != null && alerts.any { it.alert.alertId >= alertId }
 
-    private suspend fun save(sourceId: String, collected: List<ServerAlert>) = database.withTransaction {
+    private suspend fun save(server: PairedServerEntity, collected: List<ServerAlert>) = database.withTransaction {
+        val sourceId = server.sourceId
+        val current = servers.find(sourceId)
+        if (current?.deviceId != server.deviceId || current.status != ServerStatus.CONNECTED) return@withTransaction
         val source = database.sources().find(sourceId) ?: return@withTransaction
         val at = now()
         val retentionCutoff = at - SettingsRepository(database).load().retentionDays * DAY_MS
@@ -97,7 +100,8 @@ class ServerFeed(
                 else -> delivery.saveForLater(record)
             }
         }
-        collected.minOfOrNull { it.alert.alertId }?.let { newest ->
+        val reached = database.sources().cursor(sourceId, ALERT_STREAM)
+        collected.minOfOrNull { it.alert.alertId }?.takeIf { reached == null || it < reached }?.let { newest ->
             database.sources().saveCursor(SyncCursorEntity(sourceId, ALERT_STREAM, newest, at))
         }
     }

@@ -9,7 +9,10 @@ import io.github.pushinmail.mobile.data.secrets.SecretVault
 import io.github.pushinmail.mobile.data.secrets.SecretVaultException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class ServerSecret(val code: String) {
@@ -19,7 +22,12 @@ enum class ServerSecret(val code: String) {
     REGISTERED_ENDPOINT("registered-endpoint")
 }
 
-data class PairingSlot(val sourceId: String, val isNew: Boolean)
+class NewPairing(
+    val serverUrl: String,
+    val deviceId: String,
+    val label: String,
+    val secrets: Map<ServerSecret, SecretValue>
+)
 
 class PairedServers(
     private val database: PushinMailDatabase,
@@ -34,21 +42,36 @@ class PairedServers(
 
     suspend fun find(sourceId: String): PairedServerEntity? = servers.find(sourceId)
 
-    suspend fun reserve(serverUrl: String, deviceId: String, label: String): PairingSlot = database.withTransaction {
-        val reusable = servers.all().firstOrNull { it.serverUrl == serverUrl && it.status == ServerStatus.NEEDS_PAIRING }
-        val sourceId = reusable?.sourceId ?: UUID.randomUUID().toString()
-        if (reusable == null) {
-            database.sources().save(SourceEntity(sourceId, SourceKind.PAIRED_SERVER, CORE_PROVIDER, uniqueLabel(label), now()))
-        }
-        servers.save(PairedServerEntity(sourceId, serverUrl, deviceId, ServerStatus.NEEDS_PAIRING))
-        PairingSlot(sourceId, isNew = reusable == null)
+    suspend fun checkSecretsCanBeSaved() = withContext(Dispatchers.IO) {
+        vault.save(storageCheck, SecretValue.ofText("check"))
+        vault.delete(storageCheck)
     }
 
-    suspend fun connect(slot: PairingSlot): Boolean = database.withTransaction {
-        val server = servers.find(slot.sourceId) ?: return@withTransaction false
-        database.sources().deleteCursors(slot.sourceId)
-        servers.save(server.copy(status = ServerStatus.CONNECTED, unauthorizedSince = null))
-        true
+    suspend fun connect(pairing: NewPairing): String = changes.withLock {
+        val reused = servers.all().firstOrNull {
+            it.serverUrl == pairing.serverUrl && it.status == ServerStatus.NEEDS_PAIRING
+        }
+        val sourceId = reused?.sourceId ?: addSource(pairing)
+        try {
+            pairing.secrets.forEach { (name, value) -> saveSecret(sourceId, name, value) }
+            database.withTransaction {
+                database.sources().deleteCursors(sourceId)
+                servers.save(PairedServerEntity(sourceId, pairing.serverUrl, pairing.deviceId, ServerStatus.CONNECTED))
+            }
+        } catch (error: Exception) {
+            if (reused == null) withContext(NonCancellable) { SourceRepository(database, vault).remove(sourceId) }
+            throw error
+        }
+        sourceId
+    }
+
+    private suspend fun addSource(pairing: NewPairing): String = database.withTransaction {
+        val sourceId = UUID.randomUUID().toString()
+        database.sources().save(
+            SourceEntity(sourceId, SourceKind.PAIRED_SERVER, CORE_PROVIDER, uniqueLabel(pairing.label), now())
+        )
+        servers.save(PairedServerEntity(sourceId, pairing.serverUrl, pairing.deviceId, ServerStatus.NEEDS_PAIRING))
+        sourceId
     }
 
     suspend fun recordAuthorized(server: PairedServerEntity) {
@@ -78,7 +101,7 @@ class PairedServers(
         }
     }
 
-    suspend fun remove(sourceId: String) = SourceRepository(database, vault).remove(sourceId)
+    suspend fun remove(sourceId: String) = changes.withLock { SourceRepository(database, vault).remove(sourceId) }
 
     private suspend fun uniqueLabel(label: String): String {
         val taken = database.sources().labels().toSet()
@@ -86,6 +109,8 @@ class PairedServers(
     }
 
     companion object {
+        private val changes = Mutex()
+        private val storageCheck = SecretScope("pairing", "storage-check")
         const val STALE_TOKEN_WINDOW_MS = 90_000L
         const val CORE_PROVIDER = "core"
     }

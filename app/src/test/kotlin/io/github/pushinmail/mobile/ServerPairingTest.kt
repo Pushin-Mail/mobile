@@ -129,8 +129,8 @@ class ServerPairingTest {
     }
 
     @Test
-    fun `a process that stops mid-claim leaves a server that asks to be paired again`() = runTest {
-        core.beforeReply = { assertEquals(listOf(ServerStatus.NEEDS_PAIRING), servers.all().map { it.status }) }
+    fun `a process that stops mid-claim leaves nothing behind`() = runTest {
+        core.beforeReply = { assertNothingSaved() }
         assertTrue(pair() is PairingOutcome.Paired)
     }
 
@@ -143,14 +143,26 @@ class ServerPairingTest {
     }
 
     @Test
+    fun `removing a server while it is paired again leaves no secret without a server`() = runTest {
+        val first = (pair() as PairingOutcome.Paired).sourceId
+        database.pairedServers().markNeedsPairing(first, TEST_DEVICE_ID)
+        core.beforeReply = { servers.remove(first) }
+        val second = (pair(code(device = "dev_2")) as PairingOutcome.Paired).sourceId
+        assertEquals(listOf(second), servers.all().map { it.sourceId })
+        assertEquals(setOf(second), vault.saved.keys.map { it.accountId }.toSet())
+    }
+
+    @Test
     fun `pairing a disconnected server again keeps its source and a second server gets its own label`() = runTest {
         val first = (pair() as PairingOutcome.Paired).sourceId
         database.pairedServers().markNeedsPairing(first, TEST_DEVICE_ID)
-        core.queuedStatuses += 500
-        assertEquals(PairingOutcome.Failed(PairingFailure.REPLY_LOST), pair(code(device = "dev_2")))
-        assertEquals(ServerStatus.NEEDS_PAIRING, servers.find(first)?.status)
+        val before = servers.find(first) to vault.saved.toMap()
+        core.beforeReply = { throw UnknownHostException("core.example.com") }
+        assertEquals(PairingOutcome.Failed(PairingFailure.NOT_REACHED), pair(code(device = "dev_2")))
+        assertEquals(before, servers.find(first) to vault.saved.toMap())
 
-        assertEquals(PairingOutcome.Paired(first), pair(code(device = "dev_3")))
+        core.beforeReply = {}
+        assertEquals(PairingOutcome.Paired(first), pair(code(device = "dev_2")))
         assertEquals(ServerStatus.CONNECTED, servers.find(first)?.status)
         val second = (pair(code(device = "dev_4")) as PairingOutcome.Paired).sourceId
         assertEquals("core.example.com (2)", database.sources().find(second)?.label)

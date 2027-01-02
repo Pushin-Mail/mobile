@@ -25,6 +25,7 @@ import io.github.pushinmail.mobile.servers.ServerFeed
 import io.github.pushinmail.mobile.servers.ServerPairing
 import io.github.pushinmail.mobile.servers.enqueueServerCheck
 import io.ktor.client.HttpClient
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -99,7 +100,7 @@ class AppContainer(
 
     private val refreshed = MutableStateFlow<Map<String, FeedResult>>(emptyMap())
     val feedResults: StateFlow<Map<String, FeedResult>> = refreshed.asStateFlow()
-    private var lastAutoRefresh: Long? = null
+    private val lastAutoRefresh = AtomicLong(-AUTO_REFRESH_INTERVAL_MS)
 
     suspend fun refreshServer(sourceId: String) {
         val database = open() ?: return
@@ -109,16 +110,18 @@ class AppContainer(
 
     suspend fun refreshServersOnOpen() {
         val database = open() ?: return
-        val last = lastAutoRefresh
-        if (last != null && now() - last in 0 until AUTO_REFRESH_INTERVAL_MS) return
-        lastAutoRefresh = now()
+        val last = lastAutoRefresh.get()
+        if (now() - last in 0 until AUTO_REFRESH_INTERVAL_MS) return
+        if (!lastAutoRefresh.compareAndSet(last, now())) return
         servers(database).all().forEach { refreshServer(it.sourceId) }
     }
 
     suspend fun unpair(sourceId: String) {
         val database = open() ?: return
-        servers(database).remove(sourceId)
-        notifier.dismissSource(sourceId)
+        AlertDelivery.withoutNotifying {
+            servers(database).remove(sourceId)
+            notifier.dismissSource(sourceId)
+        }
     }
 
     suspend fun hasSoftwareKeystore(): Boolean = withContext(Dispatchers.IO) {

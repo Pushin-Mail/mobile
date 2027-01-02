@@ -345,11 +345,16 @@ class StorageTest {
             }
             schema.getValue("setupQueries").jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
             old.execSQL("INSERT INTO sources VALUES ('phone', 'ON_DEVICE', 'gmail', 'Synthetic', 1)")
+            old.execSQL(
+                "INSERT INTO alerts VALUES ('phone', 'kept', 1, 'email', 'gmail', 'c', 'c', 'c', '', '', 'Ann', '', 'Kept title', " +
+                    "'', NULL, '', '', 'rule', NULL, 2, 1, 0, NULL, NULL)"
+            )
             old.version = 1
         }
         val upgraded = Room.databaseBuilder(context, PushinMailDatabase::class.java, name)
             .addMigrations(*PushinMailDatabase.migrations).build()
         assertEquals("Synthetic", upgraded.sources().find("phone")?.label)
+        assertEquals("Kept title", upgraded.alerts().find("phone", "kept")?.title)
         assertEquals(emptyList<Any>(), upgraded.pairedServers().all())
         upgraded.close()
     }

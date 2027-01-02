@@ -8,8 +8,8 @@ import io.github.pushinmail.mobile.connectors.companion.CompanionResult
 import io.github.pushinmail.mobile.connectors.companion.PairingCode
 import io.github.pushinmail.mobile.data.secrets.SecretValue
 import io.github.pushinmail.mobile.data.secrets.describeSafely
+import io.github.pushinmail.mobile.data.storage.NewPairing
 import io.github.pushinmail.mobile.data.storage.PairedServers
-import io.github.pushinmail.mobile.data.storage.PairingSlot
 import io.github.pushinmail.mobile.data.storage.ServerSecret
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
@@ -38,21 +38,35 @@ class ServerPairing(
 ) {
     suspend fun pair(code: PairingCode, deviceName: String, onWaiting: () -> Unit = {}): PairingOutcome = calls.withLock {
         if (servers.all().any { it.deviceId == code.deviceId }) return PairingOutcome.Failed(PairingFailure.ALREADY_PAIRED)
-        var slot: PairingSlot? = null
         try {
+            servers.checkSecretsCanBeSaved()
             val topicUrl = code.pushServer.newTopicUrl()
-            slot = servers.reserve(code.serverUrl, code.deviceId, code.serverHost)
-            servers.saveSecret(slot.sourceId, ServerSecret.E2EE_KEY, SecretValue(code.e2eeKey))
-            servers.saveSecret(slot.sourceId, ServerSecret.TOPIC_URL, SecretValue.ofText(topicUrl))
-            finish(slot, topicUrl, claim(code, topicUrl, deviceName, onWaiting))
+            when (val claimed = claim(code, topicUrl, deviceName, onWaiting)) {
+                is CompanionResult.Success -> PairingOutcome.Paired(servers.connect(newPairing(code, topicUrl, claimed.value)))
+                is CompanionResult.Failure -> {
+                    Log.w(LOG_TAG, "Pairing failed: ${claimed.reason}")
+                    PairingOutcome.Failed(failureFor(claimed.reason))
+                }
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e(LOG_TAG, "Could not save a pairing: ${describeSafely(error)}")
-            slot?.let { discard(it) }
             PairingOutcome.Failed(PairingFailure.NOT_SAVED)
         }
     }
+
+    private fun newPairing(code: PairingCode, topicUrl: String, apiToken: String) = NewPairing(
+        serverUrl = code.serverUrl,
+        deviceId = code.deviceId,
+        label = code.serverHost,
+        secrets = mapOf(
+            ServerSecret.E2EE_KEY to SecretValue(code.e2eeKey),
+            ServerSecret.TOPIC_URL to SecretValue.ofText(topicUrl),
+            ServerSecret.API_TOKEN to SecretValue.ofText(apiToken),
+            ServerSecret.REGISTERED_ENDPOINT to SecretValue.ofText(topicUrl)
+        )
+    )
 
     private suspend fun claim(
         code: PairingCode,
@@ -68,32 +82,6 @@ class ServerPairing(
             result = companion.claimPairing(code, topicUrl, deviceName)
         }
         return result
-    }
-
-    private suspend fun finish(slot: PairingSlot, topicUrl: String, claimed: CompanionResult<String>): PairingOutcome =
-        when (claimed) {
-            is CompanionResult.Success -> {
-                servers.saveSecret(slot.sourceId, ServerSecret.API_TOKEN, SecretValue.ofText(claimed.value))
-                servers.saveSecret(slot.sourceId, ServerSecret.REGISTERED_ENDPOINT, SecretValue.ofText(topicUrl))
-                check(servers.connect(slot)) { "The pairing was removed while it was being saved" }
-                PairingOutcome.Paired(slot.sourceId)
-            }
-            is CompanionResult.Failure -> {
-                Log.w(LOG_TAG, "Pairing failed: ${claimed.reason}")
-                discard(slot)
-                PairingOutcome.Failed(failureFor(claimed.reason))
-            }
-        }
-
-    private suspend fun discard(slot: PairingSlot) {
-        if (!slot.isNew) return
-        try {
-            servers.remove(slot.sourceId)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.e(LOG_TAG, "Could not clear an unfinished pairing: ${describeSafely(error)}")
-        }
     }
 
     private fun failureFor(reason: CompanionFailure): PairingFailure = when (reason) {

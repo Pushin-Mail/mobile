@@ -71,7 +71,7 @@ class CompanionClientTest {
     @Test
     fun `every call maps error statuses and broken replies the same way`() = runTest {
         mapOf(
-            401 to CompanionFailure.UNAUTHORIZED, 403 to CompanionFailure.UNAUTHORIZED, 404 to CompanionFailure.NOT_FOUND,
+            401 to CompanionFailure.UNAUTHORIZED, 403 to CompanionFailure.REJECTED, 404 to CompanionFailure.NOT_FOUND,
             400 to CompanionFailure.REJECTED, 405 to CompanionFailure.REJECTED, 302 to CompanionFailure.REJECTED,
             429 to CompanionFailure.SERVER_ERROR, 500 to CompanionFailure.SERVER_ERROR, 502 to CompanionFailure.SERVER_ERROR,
             503 to CompanionFailure.SERVER_NOT_READY
