@@ -67,7 +67,7 @@ class ServerPairingTest {
         assertEquals(PHONE_TOKEN, servers.readSecret(sourceId, ServerSecret.API_TOKEN)?.revealText())
         val topic = checkNotNull(servers.readSecret(sourceId, ServerSecret.TOPIC_URL)).revealText()
         assertEquals(topic, servers.readSecret(sourceId, ServerSecret.REGISTERED_ENDPOINT)?.revealText())
-        assertEquals("""{"pushEndpoint":"$topic","name":"Synthetic phone"}""", core.lastBody())
+        assertEquals("""{"pushEndpoint":"$topic","connectionType":"mobile-e2ee","name":"Synthetic phone"}""", core.lastBody())
         assertFalse(vault.saved.values.any { it.revealText() == PAIRING_TOKEN })
     }
 

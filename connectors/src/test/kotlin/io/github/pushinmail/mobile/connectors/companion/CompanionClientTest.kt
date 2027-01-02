@@ -38,7 +38,7 @@ class CompanionClientTest {
 
     private suspend fun CompanionClient.failures(): Set<CompanionFailure?> = listOf(
         claimPairing(validCode(), "https://ntfy.sh/upSynthetic000", "Phone"),
-        replacePushEndpoint(access, "https://ntfy.sh/upSynthetic000"),
+        replacePushEndpoint(access, "https://ntfy.sh/upSynthetic000", PushConnection.BUILT_IN),
         listAlerts(access, null),
         getAlert(access, "al_1")
     ).map { (it as? CompanionResult.Failure)?.reason }.toSet()
@@ -53,7 +53,7 @@ class CompanionClientTest {
         assertEquals("Bearer $TEST_TOKEN", request.headers[HttpHeaders.Authorization])
         assertTrue(request.body is OutgoingContent.ReadChannelContent)
         assertEquals(
-            """{"pushEndpoint":"https://ntfy.sh/upSynthetic000","name":"Phone \"A\""}""",
+            """{"pushEndpoint":"https://ntfy.sh/upSynthetic000","connectionType":"mobile-e2ee","name":"Phone \"A\""}""",
             request.body.toByteArray().decodeToString()
         )
     }

@@ -20,6 +20,7 @@ enum class ServerSecret(val code: String) {
     E2EE_KEY("e2ee-key"),
     TOPIC_URL("topic-url"),
     REGISTERED_ENDPOINT("registered-endpoint"),
+    REPORTED_CONNECTION("reported-connection"),
     DISTRIBUTOR_ENDPOINT("distributor-endpoint")
 }
 
@@ -94,10 +95,10 @@ class PairedServers(
     suspend fun saveSecret(sourceId: String, name: ServerSecret, value: SecretValue) =
         withContext(Dispatchers.IO) { vault.save(SecretScope(sourceId, name.code), value) }
 
-    suspend fun savePushAddress(server: PairedServerEntity, name: ServerSecret, address: String): Boolean = changes.withLock {
+    suspend fun savePushState(server: PairedServerEntity, name: ServerSecret, value: String): Boolean = changes.withLock {
         val current = servers.find(server.sourceId)
         val isSamePairing = current?.deviceId == server.deviceId && current.status == ServerStatus.CONNECTED
-        if (isSamePairing) saveSecret(server.sourceId, name, SecretValue.ofText(address))
+        if (isSamePairing) saveSecret(server.sourceId, name, SecretValue.ofText(value))
         isSamePairing
     }
 

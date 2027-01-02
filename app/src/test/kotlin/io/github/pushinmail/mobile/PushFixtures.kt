@@ -28,7 +28,8 @@ suspend fun PairedServers.connectForPush(
             ServerSecret.API_TOKEN to SecretValue.ofText(PHONE_TOKEN),
             ServerSecret.E2EE_KEY to SecretValue(key),
             ServerSecret.TOPIC_URL to SecretValue.ofText(TEST_TOPIC),
-            ServerSecret.REGISTERED_ENDPOINT to SecretValue.ofText(TEST_TOPIC)
+            ServerSecret.REGISTERED_ENDPOINT to SecretValue.ofText(TEST_TOPIC),
+            ServerSecret.REPORTED_CONNECTION to SecretValue.ofText("mobile-e2ee")
         )
     )
 )

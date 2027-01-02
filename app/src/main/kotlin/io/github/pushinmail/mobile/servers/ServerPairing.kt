@@ -6,6 +6,7 @@ import io.github.pushinmail.mobile.connectors.companion.CompanionClient
 import io.github.pushinmail.mobile.connectors.companion.CompanionFailure
 import io.github.pushinmail.mobile.connectors.companion.CompanionResult
 import io.github.pushinmail.mobile.connectors.companion.PairingCode
+import io.github.pushinmail.mobile.connectors.companion.PushConnection
 import io.github.pushinmail.mobile.data.secrets.SecretValue
 import io.github.pushinmail.mobile.data.secrets.describeSafely
 import io.github.pushinmail.mobile.data.storage.NewPairing
@@ -64,7 +65,8 @@ class ServerPairing(
             ServerSecret.E2EE_KEY to SecretValue(code.e2eeKey),
             ServerSecret.TOPIC_URL to SecretValue.ofText(topicUrl),
             ServerSecret.API_TOKEN to SecretValue.ofText(apiToken),
-            ServerSecret.REGISTERED_ENDPOINT to SecretValue.ofText(topicUrl)
+            ServerSecret.REGISTERED_ENDPOINT to SecretValue.ofText(topicUrl),
+            ServerSecret.REPORTED_CONNECTION to SecretValue.ofText(PushConnection.BUILT_IN.code)
         )
     )
 
