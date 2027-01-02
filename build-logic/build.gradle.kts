@@ -15,6 +15,8 @@ dependencyLocking {
 dependencies {
     implementation(libs.gson)
     implementation(libs.snakeyaml.engine)
+    compileOnly(libs.kotlin.compiler)
+    testImplementation(libs.kotlin.compiler)
     testImplementation(libs.junit)
 }
 

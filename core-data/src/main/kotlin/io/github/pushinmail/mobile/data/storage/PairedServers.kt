@@ -95,12 +95,13 @@ class PairedServers(
     suspend fun saveSecret(sourceId: String, name: ServerSecret, value: SecretValue) =
         withContext(Dispatchers.IO) { vault.save(SecretScope(sourceId, name.code), value) }
 
-    suspend fun savePushState(server: PairedServerEntity, name: ServerSecret, value: String): Boolean = changes.withLock {
+    suspend fun <T> whilePaired(server: PairedServerEntity, work: suspend () -> T): T? = changes.withLock {
         val current = servers.find(server.sourceId)
-        val isSamePairing = current?.deviceId == server.deviceId && current.status == ServerStatus.CONNECTED
-        if (isSamePairing) saveSecret(server.sourceId, name, SecretValue.ofText(value))
-        isSamePairing
+        if (current?.deviceId == server.deviceId && current.status == ServerStatus.CONNECTED) work() else null
     }
+
+    suspend fun savePushState(server: PairedServerEntity, name: ServerSecret, value: String): Boolean =
+        whilePaired(server) { saveSecret(server.sourceId, name, SecretValue.ofText(value)) } != null
 
     suspend fun deleteSecret(sourceId: String, name: ServerSecret) =
         withContext(Dispatchers.IO) { vault.delete(SecretScope(sourceId, name.code)) }

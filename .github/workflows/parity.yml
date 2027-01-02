@@ -1,0 +1,62 @@
+name: Core parity
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed to repeat
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Same results as Core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SEED: ${{ inputs.seed || (github.event_name == 'pull_request' && '1') || github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v6
+      - id: pin
+        name: Read the pinned Core commit
+        run: echo "commit=$(jq -er '.coreCommit | select(test("^[0-9a-f]{40}$"))' conformance/conformance-version.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: Pushin-Mail/core
+          ref: ${{ steps.pin.outputs.commit }}
+          path: build/core
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Core's packages
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: build/core
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            !~/.gradle/caches/modules-2/modules-2.lock
+          key: gradle-verify-${{ hashFiles('**/*gradle.lockfile', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-verify-
+      - name: Generate cases with Core
+        run: node scripts/generate-parity-cases.mjs build/core build/parity-cases.jsonl "$SEED" 100000
+      - name: Compare with Kotlin
+        run: ./gradlew :core-domain:parityCheck -PparityCases="$PWD/build/parity-cases.jsonl" --console=plain

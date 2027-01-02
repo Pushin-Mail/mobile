@@ -59,6 +59,8 @@ internal fun translateJsRegex(body: String, flags: String): TranslatedJsRegex? {
     )
 }
 
+private data class JsGroup(val inLookbehind: Boolean, val canRepeat: Boolean = true, val closing: String = ")")
+
 private class JsRegexTranslator(
     private val source: String,
     private val multiline: Boolean,
@@ -71,41 +73,49 @@ private class JsRegexTranslator(
     private val classes = JsClassReader(cursor, escapes, unicodeMode, vMode)
     private val out = StringBuilder()
     private val groupNames = mutableMapOf<String, String>()
-    private val lookbehindGroups = ArrayDeque<Boolean>()
+    private val groups = ArrayDeque<JsGroup>()
+    private var canRepeat = false
     private val hasNamedGroups = Regex("\\(\\?<[^=!]").containsMatchIn(source)
 
     fun translate(): String {
         while (!cursor.atEnd) {
             when (cursor.current) {
                 '\\' -> escape()
-                '[' -> out.append(classes.read())
+                '[' -> append(classes.read())
                 '(' -> openGroup()
                 ')' -> {
-                    if (lookbehindGroups.isNotEmpty()) lookbehindGroups.removeLast()
-                    out.append(cursor.next())
+                    val group = groups.removeLastOrNull() ?: throw UnsupportedJsRegex()
+                    emit(group.closing, group.canRepeat)
                 }
-                '^' -> emit(if (multiline) JS_MULTILINE_START else "\\A")
-                '$' -> emit(if (multiline) JS_MULTILINE_END else "\\z")
+                '^' -> emit(if (multiline) JS_MULTILINE_START else "\\A", repeatable = false)
+                '$' -> emit(if (multiline) JS_MULTILINE_END else "\\z", repeatable = false)
+                '|' -> emit("|", repeatable = false)
                 '.' -> emit(if (dotAll) JS_ANY_CHARACTER else JS_DOT_WITHOUT_S)
                 '*', '+', '?' -> quantifier(cursor.next().toString())
                 '{' -> braces()
                 '}', ']' -> {
                     if (unicodeMode) throw UnsupportedJsRegex()
-                    out.append('\\').append(cursor.next())
+                    append("\\${cursor.next()}")
                 }
-                else -> out.append(cursor.next())
+                else -> append(cursor.next().toString())
             }
         }
         return out.toString()
     }
 
-    private fun emit(text: String) {
+    private fun emit(text: String, repeatable: Boolean = true) {
         cursor.next()
+        append(text, repeatable)
+    }
+
+    private fun append(text: String, repeatable: Boolean = true) {
         out.append(text)
+        canRepeat = repeatable
     }
 
     private fun quantifier(text: String) {
-        out.append(if (lookbehindGroups.lastOrNull() == true) boundForLookbehind(text) else text)
+        if (!canRepeat) throw UnsupportedJsRegex()
+        append(if (groups.lastOrNull()?.inLookbehind == true) boundForLookbehind(text) else text, repeatable = false)
         if (cursor.atEnd) return
         if (cursor.current == '+') throw UnsupportedJsRegex()
         if (cursor.current == '?') out.append(cursor.next())
@@ -133,13 +143,21 @@ private class JsRegexTranslator(
     }
 
     private fun openGroup() {
-        val inherited = lookbehindGroups.lastOrNull() == true
+        val inherited = groups.lastOrNull()?.inLookbehind == true
         val opening = listOf("(?<=", "(?<!", "(?:", "(?=", "(?!").firstOrNull(cursor::startsWith)
         when {
             opening != null -> {
                 cursor.skip(opening)
-                out.append(opening)
-                lookbehindGroups.addLast(inherited || opening.startsWith("(?<"))
+                val looksBehind = opening.startsWith("(?<")
+                val looksAhead = opening == "(?=" || opening == "(?!"
+                out.append(if (looksAhead) "(?:$opening" else opening)
+                groups.addLast(
+                    JsGroup(
+                        inLookbehind = inherited || looksBehind,
+                        canRepeat = !looksBehind && !(looksAhead && unicodeMode),
+                        closing = if (looksAhead) "))" else ")"
+                    )
+                )
             }
             cursor.startsWith("(?<") -> {
                 cursor.skip("(?<")
@@ -148,29 +166,30 @@ private class JsRegexTranslator(
                 val safeName = "g${groupNames.size}"
                 groupNames[name] = safeName
                 out.append("(?<").append(safeName).append('>')
-                lookbehindGroups.addLast(inherited)
+                groups.addLast(JsGroup(inherited))
             }
             cursor.startsWith("(?") -> throw UnsupportedJsRegex()
             else -> {
                 emit("(")
-                lookbehindGroups.addLast(inherited)
+                groups.addLast(JsGroup(inherited))
             }
         }
+        canRepeat = false
     }
 
     private fun escape() {
         when (val next = cursor.peek(1) ?: throw UnsupportedJsRegex()) {
             'b', 'B' -> {
                 cursor.skip("\\$next")
-                out.append(if (next == 'b') JS_WORD_BOUNDARY else JS_NOT_WORD_BOUNDARY)
+                append(if (next == 'b') JS_WORD_BOUNDARY else JS_NOT_WORD_BOUNDARY, repeatable = false)
             }
             in '1'..'9' -> {
                 cursor.skip("\\$next")
-                out.append("(?:\\").append(next).append(')')
+                append("(?:\\$next)")
                 if (!cursor.atEnd && cursor.current in '0'..'9') throw UnsupportedJsRegex()
             }
             'k' -> namedBackreference()
-            else -> out.append(
+            else -> append(
                 when (val atom = escapes.read()) {
                     is JsAtom.Single -> atom.text
                     is JsAtom.Members -> "[${atom.text}]"
@@ -182,13 +201,13 @@ private class JsRegexTranslator(
     private fun namedBackreference() {
         cursor.skip("\\k")
         if (!hasNamedGroups && !unicodeMode) {
-            out.append('k')
+            append("k")
             return
         }
         if (!cursor.startsWith("<")) throw UnsupportedJsRegex()
         cursor.skip("<")
         val safeName = groupNames[cursor.readUntil('>')] ?: throw UnsupportedJsRegex()
-        out.append("\\k<").append(safeName).append('>')
+        append("\\k<$safeName>")
     }
 
     private companion object {

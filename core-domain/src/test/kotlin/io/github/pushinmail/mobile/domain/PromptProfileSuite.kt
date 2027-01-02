@@ -107,7 +107,7 @@ internal fun runPromptProfileSuite(fixture: JsonObject): Int {
     return count
 }
 
-private fun parseTestPromptSettings(obj: JsonObject?): PromptSettings {
+internal fun parseTestPromptSettings(obj: JsonObject?): PromptSettings {
     if (obj == null) return PromptSettings()
     return PromptSettings(
         sensitivity = obj["sensitivity"]?.jsonPrimitive?.content,
@@ -187,7 +187,7 @@ private fun parseTestEnvelope(obj: JsonObject): MessageEnvelope {
     )
 }
 
-private fun parseTestSource(obj: JsonObject?): MessageSource =
+internal fun parseTestSource(obj: JsonObject?): MessageSource =
     if (obj == null) MessageSource() else MessageSource(
         kind = obj.stringOrEmpty("kind").ifEmpty { "email" },
         provider = obj.stringOrEmpty("provider").ifEmpty { "email" }

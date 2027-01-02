@@ -1,46 +1,63 @@
 package io.github.pushinmail.checks
 
-private val textCall = Regex("\\b(?:Text|BasicText)\\s*\\(")
-private val testTag = Regex("\\btestTag\\s*\\(\\s*\"[^\"]*\"\\s*\\)")
-private val namedTextLiteral =
-    Regex("\\b(?:text|contentDescription|stateDescription|label|title)\\s*=\\s*(?:\"\"\"|\"[^\"])")
-private val platformReference =
-    Regex("\\b(?:android|androidx|dalvik|java|javax|sun|kotlin\\.(?:jvm|io\\.path|concurrent|system))\\.[a-zA-Z*]")
-private val jvmOnlyApi = Regex(
-    "\\bCharsets\\.|\\bsynchronized\\s*\\(|\\.format\\s*\\(|\\.toByteArray\\(|::class\\.java\\b|@Jvm|@Volatile\\b|" +
-        "@Synchronized\\b|\\.toPattern\\(|\\.(?:toUpperCase|toLowerCase)\\(|" +
-        "\\b(?:System|Thread|Math|StrictMath|Runtime|Runnable|ProcessBuilder|Integer|StringBuffer|ThreadLocal|" +
-        "ClassLoader|Class|Character)\\b\\s*[.({<]"
-)
+import org.jetbrains.kotlin.com.intellij.psi.PsiElement
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtIfExpression
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.KtWhenCondition
+import org.jetbrains.kotlin.psi.KtWhenExpression
 
-fun findHardcodedComposeText(path: String, text: String): List<String> {
-    val insideCalls = textCall.findAll(text)
-        .filter { '"' in argumentsAfter(text, it.range.last + 1).replace(testTag, "") }
-        .map { it.range.first }
-    val named = namedTextLiteral.findAll(text).map { it.range.first }
-    return problemsAt(path, text, insideCalls + named, "user-visible text belongs in string resources")
-}
+private val textCalls = setOf("Text", "BasicText")
+private val shownNames = setOf("text", "contentDescription", "stateDescription", "label", "title")
+private val comparisons = setOf(KtTokens.EQEQ, KtTokens.EXCLEQ, KtTokens.EQEQEQ, KtTokens.EXCLEQEQEQ, KtTokens.IN_KEYWORD, KtTokens.NOT_IN)
 
-fun findPlatformReferences(path: String, text: String): List<String> = problemsAt(
-    path,
-    text,
-    (platformReference.findAll(text) + jvmOnlyApi.findAll(text)).map { it.range.first },
-    "platform API in a commonMain-ready module"
-)
+internal fun findHardcodedText(root: PsiElement): List<PsiElement> =
+    PsiTreeUtil.collectElementsOfType(root, KtStringTemplateExpression::class.java)
+        .filter { it.entries.isNotEmpty() && isShown(it) }
 
-private fun argumentsAfter(text: String, start: Int): String {
-    var depth = 1
-    for (index in start until text.length) {
-        when (text[index]) {
-            '(' -> depth++
-            ')' -> if (--depth == 0) return text.substring(start, index)
+private fun isShown(text: KtStringTemplateExpression): Boolean {
+    var isValue = true
+    var isCompared = false
+    var part: PsiElement = text
+    while (true) {
+        val holder = part.parent ?: return false
+        val call = (holder as? KtCallExpression)?.calleeExpression?.text
+        when {
+            call == "testTag" -> return false
+            call in textCalls -> return !isCompared
+            isValue && shownName(holder, part) in shownNames -> return true
+            call != null -> isValue = false
+            isCondition(holder, part) -> {
+                isValue = false
+                isCompared = true
+            }
         }
+        part = holder
     }
-    return text.substring(start)
 }
 
-private fun problemsAt(path: String, text: String, offsets: Sequence<Int>, problem: String): List<String> =
-    offsets.map { offset -> text.substring(0, offset).count { it == '\n' } + 1 }
-        .distinct()
-        .map { line -> "$path:$line: $problem" }
-        .toList()
+private fun shownName(holder: PsiElement, value: PsiElement): String? = when (holder) {
+    is KtValueArgument -> holder.getArgumentName()?.asName?.asString()
+    is KtProperty -> holder.name.takeIf { holder.initializer === value }
+    is KtParameter -> holder.name.takeIf { holder.defaultValue === value }
+    is KtBinaryExpression -> assignedName(holder).takeIf { holder.operationToken == KtTokens.EQ }
+    else -> null
+}
+
+private fun assignedName(assignment: KtBinaryExpression): String? =
+    (assignment.left?.let { PsiTreeUtil.getDeepestLast(it) }?.parent as? KtNameReferenceExpression)?.getReferencedName()
+
+private fun isCondition(holder: PsiElement, part: PsiElement): Boolean = when (holder) {
+    is KtIfExpression -> holder.condition?.parent === part
+    is KtWhenExpression -> holder.subjectExpression === part
+    is KtWhenCondition -> true
+    is KtBinaryExpression -> holder.operationToken in comparisons
+    else -> false
+}

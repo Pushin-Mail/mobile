@@ -2,6 +2,8 @@ package io.github.pushinmail.mobile.domain
 
 internal const val JS_ANY_CHARACTER = "[\\s\\S]"
 internal const val JS_WORD_CHARS = "0-9A-Za-z_"
+private const val V_MODE_SYNTAX = "()[]{}/-|"
+private const val V_MODE_RESERVED_PAIRS = "&!#$%*+,.:;<=>?@^`~"
 internal const val JS_WORD_END = "(?![$JS_WORD_CHARS])"
 
 internal class UnsupportedJsRegex : RuntimeException()
@@ -155,6 +157,7 @@ internal class JsClassReader(
         if (cursor.current == '\\') return escapes.read()
         if (vMode && cursor.current == '[') return readNestedClass()
         val char = cursor.next()
+        if (vMode && (char in V_MODE_SYNTAX || char in V_MODE_RESERVED_PAIRS && cursor.peek(0) == char)) throw UnsupportedJsRegex()
         val low = cursor.peek(0)
         if (char.isHighSurrogate() && low != null && low.isLowSurrogate()) {
             cursor.next()

@@ -4,7 +4,7 @@ Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/co
 
 ## Status
 
-Early development, with no usable release yet. The five-module Gradle project builds, and CI runs every offline check on `foss`, compiles `gms`, and runs the storage and keyword tests on Android emulators. The app stores data encrypted and shows grouped notifications, but it cannot connect to an account or server yet. Debug builds have a **Send test alerts** button.
+Early development, with no usable release yet. The six-module Gradle project builds, and CI runs every offline check on `foss`, compiles `gms`, and runs the storage and keyword tests on Android emulators. Another CI job runs thousands of generated rules and messages through Core and the app and compares the results. The app stores data encrypted and shows grouped notifications, but it cannot connect to an account or server yet. Debug builds have a **Send test alerts** button.
 
 ## Build
 

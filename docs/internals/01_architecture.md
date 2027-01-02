@@ -15,6 +15,7 @@ Native Android/iOS builds, signing, OS background schedulers, notification chann
 | Module | Responsibility | Constraint |
 |--------|----------------|------------|
 | `:core-domain` | Envelopes, pre-rules, quiet hours, `ConversationBuffer`, `PromptProfile`, cascade orchestration, `PriorityMapper`, formatting | Pure Kotlin (`commonMain`-ready); zero Android imports; JVM tests load root `conformance/` |
+| `:core-domain-common` | Compiles the `:core-domain` sources as common Kotlin for two targets, so a JVM or Android API in them fails the build | No code or dependents of its own |
 | `:core-data` | Encrypted persistence (`Room` + `SQLCipher`), `SecretVault` port + Android Keystore, settings/alert repositories | Background keys available after first boot unlock |
 | `:connectors` | Ktor Client, `IMAP/IDLE` TLS sockets, `JMAP`, `MS Graph`, `Gmail` REST + AppAuth-Android PKCE, `Zoho Mail` REST, `Matrix /sync`, companion HTTP client, UnifiedPush & built-in E2EE ntfy WebSocket subscriber | Official APIs and standard protocols only |
 | `:ai-runtime` | Stage 1 low-RAM classifier port and Stage 2 LLM port (BYO Cloud, LAN Ollama, opt-in local LLM plugin) | See [03_local-ai-cascade.md](./03_local-ai-cascade.md) |

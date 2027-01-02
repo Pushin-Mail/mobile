@@ -164,7 +164,14 @@ private fun normalizeQuotedMessage(raw: JsonElement?): QuotedMessage? {
     if (text.isEmpty() && messageId.isEmpty()) return null
     val senderLabel = when {
         !isTruthy(rawSender) -> ""
-        rawSender is JsonObject -> formatSender(parseSenderFromJson(rawSender))
+        rawSender is JsonObject -> formatSender(
+            SenderIdentity(
+                id = asString(rawSender["id"]),
+                handle = asString(rawSender["handle"]),
+                displayName = asString(rawSender["displayName"]),
+                address = asString(rawSender["address"])
+            )
+        )
         else -> asString(rawSender).jsTrim().ifEmpty { formatSender(SenderIdentity()) }
     }
     return QuotedMessage(sender = senderLabel, text = text, messageId = messageId)
@@ -220,7 +227,7 @@ private fun firstTruthyString(obj: JsonObject, vararg keys: String): String {
         val value = asTruthyString(obj[key])
         if (value.isNotEmpty()) return value
     }
-    return ""
+    return asString(obj[keys.last()])
 }
 
 private fun asString(element: JsonElement?): String {

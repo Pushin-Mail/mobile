@@ -2,11 +2,12 @@
 
 Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/core) that filters official-API email and chat messages with deterministic rules and selectable local or cloud AI models, then delivers grouped native alerts.
 
-Android-first, 5-module Kotlin + Jetpack Compose Gradle app (`foss` default flavor) with pinned `conformance/` fixtures from `@pushin-mail/core`.
+Android-first, 6-module Kotlin + Jetpack Compose Gradle app (`foss` default flavor) with pinned `conformance/` fixtures from `@pushin-mail/core`.
 
 ## Where code lives
 
 - `core-domain/` — pure Kotlin triage rules and ports; its tests load `conformance/`
+- `core-domain-common/` — compiles `core-domain` as common Kotlin to keep platform APIs out; holds no code
 - `core-data/` — encrypted storage and secrets
 - `connectors/` — mail, chat, and push transports
 - `ai-runtime/` — Stage 1 and Stage 2 model ports

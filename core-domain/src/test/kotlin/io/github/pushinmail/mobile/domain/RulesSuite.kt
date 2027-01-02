@@ -147,14 +147,14 @@ private fun runQuietHoursVectors(section: JsonObject): Int {
     return windows.size + suppression.size
 }
 
-private fun decodeSenderObject(obj: JsonObject): SenderIdentity = SenderIdentity(
+internal fun decodeSenderObject(obj: JsonObject): SenderIdentity = SenderIdentity(
     id = (obj["id"] as? JsonPrimitive)?.content.orEmpty(),
     handle = (obj["handle"] as? JsonPrimitive)?.content.orEmpty(),
     displayName = (obj["displayName"] as? JsonPrimitive)?.content.orEmpty(),
     address = (obj["address"] as? JsonPrimitive)?.content.orEmpty()
 )
 
-private fun decodeBatch(obj: JsonObject, maxBodyLength: Int): EnvelopeBatch {
+internal fun decodeBatch(obj: JsonObject, maxBodyLength: Int): EnvelopeBatch {
     val messages = (obj["messages"] as? JsonArray).orEmpty().mapIndexed { idx, el ->
         normalizeEnvelope(el.jsonObject, maxBodyLength) { "msg-$idx" }
     }
