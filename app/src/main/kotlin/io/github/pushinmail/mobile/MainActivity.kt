@@ -84,7 +84,10 @@ class MainActivity : AppCompatActivity() {
         retryStorage = { container.scope.launch { container.resumeWork() } },
         connectServer = pairing::start,
         refreshServer = { sourceId -> container.scope.launch { container.refreshServer(sourceId) } },
-        removeServer = { sourceId -> container.scope.launch { container.unpair(sourceId) } },
+        removeServer = { sourceId ->
+            if (screen.openedAlert?.sourceId == sourceId) screen.openedAlert = null
+            container.scope.launch { container.unpair(sourceId) }
+        },
         openAlert = { screen.openedAlert = it },
         eraseStorage = { container.scope.launch { container.eraseUnreadableData() } },
         sendTestAlerts = testAlerts?.let { send ->
