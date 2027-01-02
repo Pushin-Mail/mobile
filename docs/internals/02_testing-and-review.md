@@ -15,6 +15,26 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 - When the Gradle project lands, `:core-domain` pure-JVM tests load root `conformance/` directly (`sourceSets["test"].resources.srcDir(rootProject.file("conformance"))`), verify every file's SHA-256 digest against `conformance-version.json`, and execute every suite offline.
 - Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, E2EE framing, or the email provider catalog (`email-providers.json`), and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm `conformance-version.json` pins an immutable merged commit SHA on `Pushin-Mail/core` `main` (unmerged local pins carry `"status": "unmerged-local-pin"` until the core PR lands).
 
+## Localization gates
+
+These run offline in CI once the Gradle project lands:
+
+- **Catalog parity:** every translation uses the same placeholders and types as the default strings, has no keys the default lacks, and covers its language's plural categories. Missing translations fall back to English and do not fail the build, so translators can work in stages.
+- **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose. Enable it, and add a custom lint or static-analysis rule that rejects string literals in Compose text and semantics.
+- **Pseudolocales:** debug builds enable `en-XA` (long, accented text) and `ar-XB` (right to left). Run screen tests in both to catch truncation, concatenated sentences, and mirrored-layout bugs before real translations exist.
+- **Locale independence:** run the conformance suite under a Turkish and an Arabic default locale as well as English. Every vector must give the same result.
+
+## Fixture mode and agent-driven UI checks
+
+Coding and QA agents need to run the whole app without accounts, network access, or translated text to match against.
+
+- **Fixture mode.** A debug/test-only build replaces connectors, Stage 1, and Stage 2 with fakes, and fixes the clock, time zone, locale, and generated IDs so each run gives the same screens. Seed triage cases from the pinned `conformance/` vectors; keep extra demo data in the debug sources, because the pinned files must stay byte-identical to core. This differs from the onboarding sample dry-run, which ships to users.
+- **Absent from release builds.** Bind the fakes in debug and test source sets, not behind a runtime flag, and have CI check that release artifacts contain none of them. Give the fixture build its own application ID so it can never open a real user's database. Select fixture mode at build time or through test instrumentation, never through an exported component.
+- **Storage.** On a device or emulator, use an ephemeral SQLCipher database with a throwaway key. Plain JVM tests cannot load SQLCipher's Android native library, so they run the same repositories on in-memory Room, and encryption gets its own instrumented tests.
+- **Stable selectors.** Every interactive control and alert card has a `Modifier.testTag("<screen>_<element>")` that never depends on language, list position, or message content. Set `testTagsAsResourceId = true` at the Compose root, or tools outside the Compose test framework (UI Automator, Maestro, Appium) cannot see the tags.
+- **Semantics serve people first.** `contentDescription` and `stateDescription` are localized for screen readers, so tests may check that they exist but must not select by them. Use `Role` and standard state semantics so an agent can read whether a control is a switch and whether it is on.
+- **Headless by default.** One Gradle entry point runs every offline gate without an emulator, and screen tests run on the JVM. Emulator tests are a separate task, so an agent without a device can still verify most changes and report exactly what it skipped.
+
 ## Three-layer verification
 
 1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold, including an automated zero-comment check and offline Room/SQLCipher, connector, AI-port, and conformance tests). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
