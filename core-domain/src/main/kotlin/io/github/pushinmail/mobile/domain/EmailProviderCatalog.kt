@@ -102,7 +102,7 @@ public data class EmailProviderCatalog(
     val providers: List<EmailProviderEntry>
 ) {
     public fun providerById(id: String): EmailProviderEntry? {
-        val target = id.trim().lowercase()
+        val target = id.jsTrim().lowercase()
         return providers.firstOrNull { it.id == target }
     }
 
@@ -147,15 +147,15 @@ public fun resolveZohoRegion(domainOrRegion: String): ZohoRegion {
 }
 
 public fun extractEmailDomain(input: String): String {
-    val raw = input.trim().lowercase()
+    val raw = input.jsTrim().lowercase()
     if (raw.isEmpty()) return ""
     val atIndex = raw.lastIndexOf('@')
     val candidate = if (atIndex == -1) raw else raw.substring(atIndex + 1)
-    return candidate.removeSuffix(".").trim()
+    return candidate.removeSuffix(".").jsTrim()
 }
 
 private fun normalizeDomainInput(domain: String): String =
-    domain.trim().lowercase().removeSuffix(".")
+    domain.jsTrim().lowercase().removeSuffix(".")
 
 private fun matchesMxPattern(host: String, pattern: String): Boolean {
     val cleanHost = normalizeDomainInput(host)

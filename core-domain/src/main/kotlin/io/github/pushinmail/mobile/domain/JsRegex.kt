@@ -2,15 +2,15 @@ package io.github.pushinmail.mobile.domain
 
 internal const val MAX_REGEX_INPUT_LENGTH: Int = 8_192
 
-private const val JS_SPACE_CLASS_CHARS =
-    " \\t\\n\\r\\u000B\\u000C\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
-private const val JS_ANY_CHARACTER = "[\\s\\S]"
 private const val JS_DOT_WITHOUT_S = "[^\\r\\n\\u2028\\u2029]"
-private const val JS_MULTILINE_START = "(?:(?<=\\r|\\n|\\u2028|\\u2029)|\\A)"
-private const val JS_MULTILINE_END = "(?=\\r|\\n|\\u2028|\\u2029|\\z)"
+private const val JS_MULTILINE_START = "(?:(?<=[\\r\\n\\u2028\\u2029])|\\A)"
+private const val JS_MULTILINE_END = "(?=[\\r\\n\\u2028\\u2029]|\\z)"
+private const val JS_WORD_BOUNDARY =
+    "(?:(?<=[$JS_WORD_CHARS])(?![$JS_WORD_CHARS])|(?<![$JS_WORD_CHARS])(?=[$JS_WORD_CHARS]))"
+private const val JS_NOT_WORD_BOUNDARY =
+    "(?:(?<=[$JS_WORD_CHARS])(?=[$JS_WORD_CHARS])|(?<![$JS_WORD_CHARS])(?![$JS_WORD_CHARS]))"
 private const val VALID_JS_FLAGS = "dgimsuvy"
-
-private val disallowedEscapes = setOf('Q', 'E', 'A', 'Z', 'z', 'G', 'h', 'H', 'R', 'X', 'V')
+private const val MAX_LOOKBEHIND_REPEAT = 255
 
 internal data class CompiledJsRegex(val regex: Regex, val sticky: Boolean) {
     fun test(input: String): Boolean {
@@ -40,20 +40,23 @@ internal fun translateJsRegex(body: String, flags: String): TranslatedJsRegex? {
         if (flag !in VALID_JS_FLAGS || !seen.add(flag)) return null
     }
     if ('u' in seen && 'v' in seen) return null
-
-    val ignoreCase = 'i' in seen
-    val multiline = 'm' in seen
-    val dotAll = 's' in seen
-    val unicodeMode = 'u' in seen || 'v' in seen
-    val vMode = 'v' in seen
-    val sticky = 'y' in seen
-
-    val translatedBody = JsRegexTranslator(body, multiline, dotAll, unicodeMode, vMode).translate() ?: return null
-    val pattern = if (ignoreCase && unicodeMode) "(?u)$translatedBody" else translatedBody
-    val options = buildSet {
-        if (ignoreCase) add(RegexOption.IGNORE_CASE)
+    val translated = try {
+        JsRegexTranslator(
+            source = body,
+            multiline = 'm' in seen,
+            dotAll = 's' in seen,
+            unicodeMode = 'u' in seen || 'v' in seen,
+            vMode = 'v' in seen
+        ).translate()
+    } catch (_: UnsupportedJsRegex) {
+        return null
     }
-    return TranslatedJsRegex(pattern, options, sticky)
+    val ignoreCase = 'i' in seen
+    return TranslatedJsRegex(
+        pattern = if (ignoreCase) "(?u)$translated" else translated,
+        options = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet(),
+        sticky = 'y' in seen
+    )
 }
 
 private class JsRegexTranslator(
@@ -61,318 +64,134 @@ private class JsRegexTranslator(
     private val multiline: Boolean,
     private val dotAll: Boolean,
     private val unicodeMode: Boolean,
-    private val vMode: Boolean
+    vMode: Boolean
 ) {
+    private val cursor = JsRegexCursor(source)
+    private val escapes = JsEscapeReader(cursor, unicodeMode)
+    private val classes = JsClassReader(cursor, escapes, unicodeMode, vMode)
     private val out = StringBuilder()
     private val groupNames = mutableMapOf<String, String>()
-    private var nextGroupId = 0
-    private var pos = 0
+    private val lookbehindGroups = ArrayDeque<Boolean>()
+    private val hasNamedGroups = Regex("\\(\\?<[^=!]").containsMatchIn(source)
 
-    fun translate(): String? {
-        while (pos < source.length) {
-            val ch = source[pos]
-            when (ch) {
-                '\\' -> if (!translateEscapeOutsideClass()) return null
-                '[' -> if (!translateCharacterClass()) return null
-                '(' -> if (!translateGroupOpen()) return null
-                '^' -> {
-                    out.append(if (multiline) JS_MULTILINE_START else "\\A")
-                    pos++
+    fun translate(): String {
+        while (!cursor.atEnd) {
+            when (cursor.current) {
+                '\\' -> escape()
+                '[' -> out.append(classes.read())
+                '(' -> openGroup()
+                ')' -> {
+                    if (lookbehindGroups.isNotEmpty()) lookbehindGroups.removeLast()
+                    out.append(cursor.next())
                 }
-                '$' -> {
-                    out.append(if (multiline) JS_MULTILINE_END else "\\z")
-                    pos++
+                '^' -> emit(if (multiline) JS_MULTILINE_START else "\\A")
+                '$' -> emit(if (multiline) JS_MULTILINE_END else "\\z")
+                '.' -> emit(if (dotAll) JS_ANY_CHARACTER else JS_DOT_WITHOUT_S)
+                '*', '+', '?' -> quantifier(cursor.next().toString())
+                '{' -> braces()
+                '}', ']' -> {
+                    if (unicodeMode) throw UnsupportedJsRegex()
+                    out.append('\\').append(cursor.next())
                 }
-                '.' -> {
-                    out.append(if (dotAll) JS_ANY_CHARACTER else JS_DOT_WITHOUT_S)
-                    pos++
-                }
-                '*', '+', '?' -> {
-                    out.append(ch)
-                    pos++
-                    if (!checkPostfixQuantifier()) return null
-                }
-                '{' -> {
-                    val quantifierEnd = findJsQuantifierEnd(pos)
-                    out.append(if (quantifierEnd > pos) source.substring(pos, quantifierEnd) else "\\{")
-                    if (quantifierEnd > pos) {
-                        pos = quantifierEnd
-                        if (pos < source.length && source[pos] == '+') return null
-                        if (pos < source.length && source[pos] == '?') {
-                            out.append('?')
-                            pos++
-                        }
-                    } else {
-                        pos++
-                    }
-                }
-                else -> {
-                    out.append(ch)
-                    pos++
-                }
+                else -> out.append(cursor.next())
             }
         }
         return out.toString()
     }
 
-    private fun checkPostfixQuantifier(): Boolean {
-        if (pos >= source.length) return true
-        val next = source[pos]
-        if (next == '+') return false
-        if (next == '?') {
-            out.append('?')
-            pos++
-        }
-        return true
+    private fun emit(text: String) {
+        cursor.next()
+        out.append(text)
     }
 
-    private fun findJsQuantifierEnd(start: Int): Int {
-        var idx = start + 1
-        val digitStart = idx
-        while (idx < source.length && source[idx] in '0'..'9') idx++
-        if (idx == digitStart || idx >= source.length) return start
-        if (source[idx] == '}') return idx + 1
-        if (source[idx] != ',') return start
-        idx++
-        while (idx < source.length && source[idx] in '0'..'9') idx++
-        return if (idx < source.length && source[idx] == '}') idx + 1 else start
+    private fun quantifier(text: String) {
+        out.append(if (lookbehindGroups.lastOrNull() == true) boundForLookbehind(text) else text)
+        if (cursor.atEnd) return
+        if (cursor.current == '+') throw UnsupportedJsRegex()
+        if (cursor.current == '?') out.append(cursor.next())
     }
 
-    private fun translateGroupOpen(): Boolean {
-        if (pos + 1 >= source.length || source[pos + 1] != '?') {
-            out.append('(')
-            pos++
-            return true
+    private fun boundForLookbehind(text: String): String = when {
+        text == "*" -> "{0,$MAX_LOOKBEHIND_REPEAT}"
+        text == "+" -> "{1,$MAX_LOOKBEHIND_REPEAT}"
+        text.endsWith(",}") -> {
+            val minimum = text.substring(1, text.length - 2).toIntOrNull() ?: throw UnsupportedJsRegex()
+            "{$minimum,${maxOf(minimum, MAX_LOOKBEHIND_REPEAT)}}"
         }
-        if (pos + 2 >= source.length) return false
-        return when (source[pos + 2]) {
-            ':', '=', '!' -> {
-                out.append(source, pos, pos + 3)
-                pos += 3
-                true
+        else -> text
+    }
+
+    private fun braces() {
+        val match = quantifierPattern.matchAt(source, cursor.position)
+        if (match != null) {
+            cursor.position = match.range.last + 1
+            quantifier(match.value)
+        } else {
+            if (unicodeMode) throw UnsupportedJsRegex()
+            emit("\\{")
+        }
+    }
+
+    private fun openGroup() {
+        val inherited = lookbehindGroups.lastOrNull() == true
+        val opening = listOf("(?<=", "(?<!", "(?:", "(?=", "(?!").firstOrNull(cursor::startsWith)
+        when {
+            opening != null -> {
+                cursor.skip(opening)
+                out.append(opening)
+                lookbehindGroups.addLast(inherited || opening.startsWith("(?<"))
             }
-            '<' -> translateAngleGroupOpen()
-            else -> false
-        }
-    }
-
-    private fun translateAngleGroupOpen(): Boolean {
-        if (pos + 3 >= source.length) return false
-        val third = source[pos + 3]
-        if (third == '=' || third == '!') {
-            out.append(source, pos, pos + 4)
-            pos += 4
-            return true
-        }
-        val closeIdx = source.indexOf('>', pos + 3)
-        if (closeIdx <= pos + 3) return false
-        val rawName = source.substring(pos + 3, closeIdx)
-        val safeName = groupNames.getOrPut(rawName) { "g${nextGroupId++}" }
-        out.append("(?<").append(safeName).append('>')
-        pos = closeIdx + 1
-        return true
-    }
-
-    private fun translateEscapeOutsideClass(): Boolean {
-        if (pos + 1 >= source.length) return false
-        val next = source[pos + 1]
-        if (next in disallowedEscapes) return false
-        return when (next) {
-            's' -> {
-                out.append('[').append(JS_SPACE_CLASS_CHARS).append(']')
-                pos += 2
-                true
+            cursor.startsWith("(?<") -> {
+                cursor.skip("(?<")
+                val name = cursor.readUntil('>')
+                if (name.isEmpty() || name in groupNames) throw UnsupportedJsRegex()
+                val safeName = "g${groupNames.size}"
+                groupNames[name] = safeName
+                out.append("(?<").append(safeName).append('>')
+                lookbehindGroups.addLast(inherited)
             }
-            'S' -> {
-                out.append("[^").append(JS_SPACE_CLASS_CHARS).append(']')
-                pos += 2
-                true
-            }
-            'k' -> translateNamedBackreference()
-            'u' -> translateUnicodeEscape(out)
+            cursor.startsWith("(?") -> throw UnsupportedJsRegex()
             else -> {
-                out.append('\\').append(next)
-                pos += 2
-                true
+                emit("(")
+                lookbehindGroups.addLast(inherited)
             }
         }
     }
 
-    private fun translateNamedBackreference(): Boolean {
-        if (pos + 2 < source.length && source[pos + 2] == '<') {
-            val closeIdx = source.indexOf('>', pos + 3)
-            if (closeIdx <= pos + 3) return false
-            val rawName = source.substring(pos + 3, closeIdx)
-            val safeName = groupNames[rawName]
-            if (safeName != null) {
-                out.append("\\k<").append(safeName).append('>')
-                pos = closeIdx + 1
-                return true
+    private fun escape() {
+        when (val next = cursor.peek(1) ?: throw UnsupportedJsRegex()) {
+            'b', 'B' -> {
+                cursor.skip("\\$next")
+                out.append(if (next == 'b') JS_WORD_BOUNDARY else JS_NOT_WORD_BOUNDARY)
             }
-            if (unicodeMode) return false
-        } else if (unicodeMode) {
-            return false
+            in '1'..'9' -> {
+                cursor.skip("\\$next")
+                out.append("(?:\\").append(next).append(')')
+                if (!cursor.atEnd && cursor.current in '0'..'9') throw UnsupportedJsRegex()
+            }
+            'k' -> namedBackreference()
+            else -> out.append(
+                when (val atom = escapes.read()) {
+                    is JsAtom.Single -> atom.text
+                    is JsAtom.Members -> "[${atom.text}]"
+                }
+            )
         }
-        out.append("\\k")
-        pos += 2
-        return true
     }
 
-    private fun translateUnicodeEscape(target: StringBuilder): Boolean {
-        if (pos + 2 < source.length && source[pos + 2] == '{') {
-            val closeIdx = source.indexOf('}', pos + 3)
-            if (closeIdx <= pos + 3) return false
-            val hex = source.substring(pos + 3, closeIdx)
-            if (hex.any { !isHexDigit(it) }) return false
-            val cp = hex.toIntOrNull(16) ?: return false
-            if (cp > 0x10FFFF) return false
-            target.append("\\x{").append(hex).append('}')
-            pos = closeIdx + 1
-            return true
+    private fun namedBackreference() {
+        cursor.skip("\\k")
+        if (!hasNamedGroups && !unicodeMode) {
+            out.append('k')
+            return
         }
-        target.append("\\u")
-        pos += 2
-        return true
+        if (!cursor.startsWith("<")) throw UnsupportedJsRegex()
+        cursor.skip("<")
+        val safeName = groupNames[cursor.readUntil('>')] ?: throw UnsupportedJsRegex()
+        out.append("\\k<").append(safeName).append('>')
     }
 
-    private fun translateCharacterClass(): Boolean {
-        val start = pos
-        pos++
-        val negated = pos < source.length && source[pos] == '^'
-        if (negated) pos++
-
-        if (pos >= source.length) return false
-        if (source[pos] == ']') {
-            pos++
-            out.append(if (negated) "[\\s\\S]" else "(?!)")
-            return true
-        }
-
-        if (vMode) return translateVModeClass(start)
-        val inner = StringBuilder()
-        var containsNegatedSpace = false
-        var hasOtherTokens = false
-
-        while (pos < source.length) {
-            val ch = source[pos]
-            if (ch == ']') {
-                pos++
-                val rawInner = inner.toString()
-                if (!negated && (rawInner == "\\s\\S" || rawInner == "\\S\\s")) {
-                    out.append("[\\s\\S]")
-                } else if (containsNegatedSpace && hasOtherTokens) {
-                    emitMixedSpaceClass(negated, rawInner)
-                } else if (containsNegatedSpace) {
-                    out.append(if (negated) "[$JS_SPACE_CLASS_CHARS]" else "[^$JS_SPACE_CLASS_CHARS]")
-                } else {
-                    out.append(if (negated) "[^" else "[").append(rawInner).append(']')
-                }
-                return true
-            }
-            if (ch == '\\') {
-                if (pos + 1 >= source.length) return false
-                val next = source[pos + 1]
-                if (next in disallowedEscapes) return false
-                when (next) {
-                    's' -> {
-                        if (source.startsWith("\\s\\S]", pos) || (pos >= 2 && source.startsWith("\\S\\s]", pos - 2))) {
-                            inner.append("\\s")
-                        } else {
-                            inner.append(JS_SPACE_CLASS_CHARS)
-                        }
-                        hasOtherTokens = true
-                        pos += 2
-                    }
-                    'S' -> {
-                        if ((pos >= 2 && source.startsWith("\\s\\S]", pos - 2)) || source.startsWith("\\S\\s]", pos)) {
-                            inner.append("\\S")
-                        } else {
-                            containsNegatedSpace = true
-                        }
-                        pos += 2
-                    }
-                    'b' -> {
-                        inner.append("\\x08")
-                        hasOtherTokens = true
-                        pos += 2
-                    }
-                    'u' -> {
-                        if (!translateUnicodeEscape(inner)) return false
-                        hasOtherTokens = true
-                    }
-                    else -> {
-                        inner.append('\\').append(next)
-                        hasOtherTokens = true
-                        pos += 2
-                    }
-                }
-            } else if (ch == '[' || ch == '&') {
-                inner.append('\\').append(ch)
-                hasOtherTokens = true
-                pos++
-            } else {
-                inner.append(ch)
-                hasOtherTokens = true
-                pos++
-            }
-        }
-        return false
-    }
-
-    private fun emitMixedSpaceClass(negated: Boolean, rawInner: String) {
-        val parts = "(?:[^$JS_SPACE_CLASS_CHARS]|[$rawInner])"
-        out.append(if (negated) "(?!$parts)[\\s\\S]" else parts)
-    }
-
-    private fun translateVModeClass(start: Int): Boolean {
-        pos = start
-        val buf = StringBuilder()
-        var depth = 0
-        while (pos < source.length) {
-            val ch = source[pos]
-            when (ch) {
-                '\\' -> {
-                    if (pos + 1 >= source.length) return false
-                    val next = source[pos + 1]
-                    if (next in disallowedEscapes) return false
-                    when (next) {
-                        's' -> {
-                            buf.append(JS_SPACE_CLASS_CHARS)
-                            pos += 2
-                        }
-                        'b' -> {
-                            buf.append("\\x08")
-                            pos += 2
-                        }
-                        'u' -> if (!translateUnicodeEscape(buf)) return false
-                        else -> {
-                            buf.append('\\').append(next)
-                            pos += 2
-                        }
-                    }
-                }
-                '[' -> {
-                    depth++
-                    buf.append(ch)
-                    pos++
-                }
-                ']' -> {
-                    depth--
-                    buf.append(ch)
-                    pos++
-                    if (depth == 0) {
-                        out.append(buf)
-                        return true
-                    }
-                }
-                else -> {
-                    buf.append(ch)
-                    pos++
-                }
-            }
-        }
-        return false
+    private companion object {
+        val quantifierPattern = Regex("\\{[0-9]+(?:,[0-9]*)?\\}")
     }
 }
-
-private fun isHexDigit(ch: Char): Boolean = ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F'

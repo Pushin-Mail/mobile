@@ -1,6 +1,8 @@
 package io.github.pushinmail.mobile.domain
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 
 internal const val DEFAULT_BURST_WINDOW_MS: Long = 60_000L
@@ -44,8 +46,9 @@ public sealed interface IngestResult {
     public data class Flushed(
         val reason: String,
         val verdict: RuleVerdict? = null,
-        val batch: EnvelopeBatch? = null
+        val batch: EnvelopeBatch
     ) : IngestResult
+    public data class Queued(val reason: String, val verdict: RuleVerdict? = null) : IngestResult
     public data class Buffered(val pendingCount: Int, val nextFlushAt: Long) : IngestResult
 }
 
@@ -113,10 +116,15 @@ public class ConversationBuffer(
         if (resolveBatchMode(envelope, config) == BatchMode.IMMEDIATE) {
             return IngestResult.Bypassed
         }
+        val bounded = if (settings.maxBodyLength > 0) {
+            envelope.copy(bodyText = envelope.bodyText.take(settings.maxBodyLength))
+        } else {
+            envelope
+        }
         val key = conversationKey(envelope.accountId, envelope.conversation.id)
         val currentMs = now()
         val transition = storage.update(key) { existing ->
-            applyIngestTransition(existing, envelope, settings, config, currentMs)
+            applyIngestTransition(existing, bounded, settings, config, currentMs)
         }
         return when (transition) {
             is IngestTransition.Dropped -> IngestResult.Dropped(transition.reason)
@@ -124,7 +132,11 @@ public class ConversationBuffer(
             is IngestTransition.Buffered -> IngestResult.Buffered(transition.pendingCount, transition.nextFlushAt)
             is IngestTransition.Flush -> {
                 val batch = flush(key, transition.reason)
-                IngestResult.Flushed(transition.reason, transition.verdict, batch)
+                if (batch == null) {
+                    IngestResult.Queued(transition.reason, transition.verdict)
+                } else {
+                    IngestResult.Flushed(transition.reason, transition.verdict, batch)
+                }
             }
         }
     }
@@ -140,9 +152,8 @@ public class ConversationBuffer(
             try {
                 val batch = flushInternal(key, "due", onlyIfDue = true)
                 if (batch != null) flushed.add(batch)
-            } catch (err: CancellationException) {
-                throw err
             } catch (err: Throwable) {
+                currentCoroutineContext().ensureActive()
                 errors.add(err)
             }
         }
@@ -157,10 +168,11 @@ public class ConversationBuffer(
     }
 
     public suspend fun nextDueAt(): Long? {
+        val atMs = now()
         val keys = storage.keys()
         var earliest: Long? = null
         for (key in keys) {
-            val candidate = storage.update(key) { state -> StateChange(state, dueAt(state)) }
+            val candidate = storage.update(key) { state -> StateChange(state, dueAt(state, config, atMs)) }
             if (candidate != null && (earliest == null || candidate < earliest)) {
                 earliest = candidate
             }
@@ -193,9 +205,9 @@ public class ConversationBuffer(
 
         try {
             onFlush(batch)
-        } catch (err: CancellationException) {
-            throw err
-        } catch (err: Throwable) {
+        } catch (cause: Throwable) {
+            currentCoroutineContext().ensureActive()
+            val err = if (cause is CancellationException) IllegalStateException("Flush timed out", cause) else cause
             try {
                 storage.update(key) { state -> applyFlushFailure(state, claimId, config, currentMs) }
             } catch (storageErr: Throwable) {

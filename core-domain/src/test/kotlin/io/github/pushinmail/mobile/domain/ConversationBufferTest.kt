@@ -1,7 +1,14 @@
 package io.github.pushinmail.mobile.domain
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import org.junit.Assert.assertEquals
@@ -82,6 +89,7 @@ class ConversationBufferTest {
         storage.update(key) { state ->
             applyClaimTransition(state, key, "manual", config, "c-dead", currentMs = 6_000L, onlyIfDue = false)
         }
+        nowMs = 6_000L
         assertNull(setup.flush(key))
         assertEquals(36_000L, setup.nextDueAt())
 
@@ -218,19 +226,116 @@ class ConversationBufferTest {
     }
 
     @Test
-    fun `cancellation exception from onFlush is not swallowed`() = runBlocking {
+    fun `a timeout in one conversation restores it and lets the others flush`() = runBlocking {
+        var nowMs = 1_000L
+        val storage = FakeConversationBufferStorage()
+        val delivered = mutableListOf<String>()
+        val buffer = ConversationBuffer(storage, BufferConfig(), { nowMs }, { "c1" }) { batch ->
+            if (batch.conversation.id == "slow") withTimeout(1) { awaitCancellation() }
+            delivered += batch.conversation.id
+        }
+        buffer.ingest(chat("m1", "msg", convId = "slow"))
+        buffer.ingest(chat("m2", "msg", convId = "fast"))
+        nowMs = 20_000L
+
+        val failure = runCatching { buffer.flushDue() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException && failure !is CancellationException)
+        assertEquals(listOf("fast"), delivered)
+        assertEquals(listOf("m1"), storage.snapshot(conversationKey("acc-1", "slow"))?.pending?.map { it.id })
+    }
+
+    @Test
+    fun `cancelling the worker stops the flush and leaves the claim to its lease`() = runBlocking {
         val storage = FakeConversationBufferStorage()
         val key = conversationKey("acc-1", "room-1")
-        val buffer = ConversationBuffer(storage, BufferConfig(), { 1_000L }, { "c1" }) {
-            throw CancellationException("cancelled")
-        }
+        val buffer = ConversationBuffer(storage, BufferConfig(), { 1_000L }, { "c1" }) { awaitCancellation() }
         buffer.ingest(chat("m1", "msg"))
-        try {
-            buffer.flush(key)
-            fail("expected cancellation")
-        } catch (err: CancellationException) {
-            assertEquals("cancelled", err.message)
+        val worker = launch(start = CoroutineStart.UNDISPATCHED) { buffer.flush(key) }
+        worker.cancelAndJoin()
+        assertTrue(worker.isCancelled)
+        assertEquals("c1", storage.snapshot(key)?.inFlight?.claimId)
+    }
+
+    @Test
+    fun `a late result from an expired worker never touches the new claim`() = runBlocking {
+        for (staleWorkerFails in listOf(false, true)) {
+            var nowMs = 1_000L
+            val storage = FakeConversationBufferStorage()
+            val config = BufferConfig(debounceMs = 5_000L, claimLeaseMs = 10_000L)
+            val key = conversationKey("acc-1", "room-1")
+            val staleMayFinish = CompletableDeferred<Unit>()
+            val stale = ConversationBuffer(storage, config, { nowMs }, { "stale" }) {
+                staleMayFinish.await()
+                if (staleWorkerFails) error("stale failure")
+            }
+            stale.ingest(chat("m1", "first"))
+            val staleResult = async(start = CoroutineStart.UNDISPATCHED) { runCatching { stale.flush(key) } }
+            stale.ingest(chat("m2", "second"))
+            nowMs = 20_000L
+            val current = ConversationBuffer(storage, config, { nowMs }, { "current" }) {
+                staleMayFinish.complete(Unit)
+                staleResult.await()
+                assertEquals("current", storage.snapshot(key)?.inFlight?.claimId)
+                error("current failure")
+            }
+
+            assertTrue(runCatching { current.flush(key) }.isFailure)
+
+            val state = checkNotNull(storage.snapshot(key))
+            assertNull(state.inFlight)
+            assertEquals(listOf("m1", "m2"), state.pending.map { it.id })
         }
+    }
+
+    @Test
+    fun `a clock that moves back does not strand pending or claimed messages`() = runBlocking {
+        val day = 86_400_000L
+        for (claimed in listOf(false, true)) {
+            var nowMs = 2 * day
+            val storage = FakeConversationBufferStorage()
+            val config = BufferConfig()
+            val key = conversationKey("acc-1", "room-1")
+            val delivered = mutableListOf<String>()
+            val buffer = ConversationBuffer(storage, config, { nowMs }, { "c" }) { batch ->
+                delivered += batch.messages.map { it.id }
+            }
+            buffer.ingest(chat("m1", "msg"))
+            if (claimed) {
+                storage.update(key) { state ->
+                    applyClaimTransition(state, key, "manual", config, "dead", nowMs, onlyIfDue = false)
+                }
+            }
+            nowMs = day
+            assertEquals(day, buffer.nextDueAt())
+            buffer.flushDue()
+            assertEquals(listOf("m1"), delivered)
+        }
+    }
+
+    @Test
+    fun `a clock that moves back does not extend the alert cooldown`() {
+        val state = ConversationState(
+            accountId = "a",
+            source = MessageSource("chat", "matrix"),
+            conversation = Conversation("c", "dm"),
+            lastAlertedAt = 1_000_000L,
+            lastAlertPriority = 3
+        )
+        val config = BufferConfig(alertCooldownMs = 60_000L)
+        assertTrue(evaluateAlertCooldown(state, 1, config, atMs = 1_000_001L).suppressed)
+        assertTrue(!evaluateAlertCooldown(state, 1, config, atMs = 500_000L).suppressed)
+    }
+
+    @Test
+    fun `ingest cuts the body before rules and storage see it`() = runBlocking {
+        val storage = FakeConversationBufferStorage()
+        val buffer = ConversationBuffer(storage, BufferConfig(), { 1_000L }, { "c1" }) {}
+        val settings = TriageSettings(rules = RuleSet(urgentKeywords = listOf("urgent")))
+        val result = buffer.ingest(chat("m1", "x".repeat(3_000) + " urgent"), settings)
+        assertTrue(result is IngestResult.Buffered)
+        assertEquals(2_000, storage.snapshot(conversationKey("acc-1", "room-1"))?.pending?.single()?.bodyText?.length)
+        assertEquals(IngestResult.Dropped("empty_message"), buffer.ingest(chat("m2", "\uFEFF")))
     }
 
     @Test
@@ -306,9 +411,7 @@ class ConversationBufferTest {
         buffer.ingest(chat("m1", "first"), settings)
         buffer.flush(key)
 
-        val flushedResult = urgentIngestResult as IngestResult.Flushed
-        assertEquals("urgent_fast_path", flushedResult.reason)
-        assertNull(flushedResult.batch)
+        assertEquals("urgent_fast_path", (urgentIngestResult as IngestResult.Queued).reason)
         assertEquals(listOf("m2"), storage.snapshot(key)?.pending?.map { it.messageId })
         assertEquals(2_000L, storage.snapshot(key)?.nextFlushAt)
 

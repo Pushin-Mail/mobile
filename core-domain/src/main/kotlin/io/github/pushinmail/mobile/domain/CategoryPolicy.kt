@@ -42,7 +42,7 @@ public fun applyCategoryPolicy(
     settings: PromptSettings = PromptSettings()
 ): CategoryPolicyResult {
     val defaultPriority = if (payload.isUrgent) settings.defaultPriority ?: 1 else 0
-    val categoryId = payload.categoryId?.trim() ?: ""
+    val categoryId = payload.categoryId?.jsTrim() ?: ""
     val confidence = payload.confidence?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
     if (isBoxProfile(profile)) {
         return applyBoxCategoryPolicy(payload, checkNotNull(profile), categoryId, confidence)
@@ -93,13 +93,13 @@ private fun applyBoxCategoryPolicy(
     val inclusionMap = active.inclusions.associateBy { it.id }
     val exclusionMap = active.exclusions.associateBy { it.id }
     val isKnownId = { id: String -> id in inclusionMap || id in exclusionMap || id == "dont_notify" }
-    val rawMatchedBoxes = payload.matchedBoxes?.map { it.trim() }?.filter { it.isNotEmpty() }
+    val rawMatchedBoxes = payload.matchedBoxes?.map { it.jsTrim() }?.filter { it.isNotEmpty() }
     val matchedBoxes = if (rawMatchedBoxes != null && (rawMatchedBoxes.isEmpty() || rawMatchedBoxes.any(isKnownId))) {
         rawMatchedBoxes
     } else {
         null
     }
-    val resolution = payload.conflictResolution?.trim()?.lowercase() ?: ""
+    val resolution = payload.conflictResolution?.jsTrim()?.lowercase() ?: ""
     fun result(
         matchedCategory: PromptCategory?,
         isUrgent: Boolean,

@@ -120,6 +120,7 @@ public class CompanionFrameCodec(private val cipher: AeadCipher) {
         classDiscriminator = "type"
         ignoreUnknownKeys = true
         encodeDefaults = true
+        coerceInputValues = true
     }
 
     public fun open(

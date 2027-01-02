@@ -1,5 +1,7 @@
 package io.github.pushinmail.mobile.domain
 
+private const val MIN_RETRY_DELAY_MS = 1_000L
+
 internal sealed interface IngestTransition {
     data class Dropped(val reason: String) : IngestTransition
     data class Ignored(val verdict: RuleVerdict) : IngestTransition
@@ -8,7 +10,7 @@ internal sealed interface IngestTransition {
 }
 
 internal fun isEmptyMessageContent(envelope: MessageEnvelope): Boolean =
-    envelope.bodyText.trim().isEmpty() &&
+    envelope.bodyText.jsTrim().isEmpty() &&
         envelope.attachmentsMeta.isEmpty() &&
         envelope.signals.attachmentTypes.isEmpty()
 
@@ -102,13 +104,13 @@ internal fun applyClaimTransition(
     onlyIfDue: Boolean
 ): StateChange<EnvelopeBatch?> {
     if (state == null) return StateChange(null, null)
-    if (onlyIfDue && !isFlushDue(state, currentMs)) return StateChange(state, null)
+    if (onlyIfDue && !isFlushDue(state, config, currentMs)) return StateChange(state, null)
 
     val inFlight = state.inFlight
     val messages: List<MessageEnvelope>
     val claimedFirstPendingAt: Long
     if (inFlight != null) {
-        if (inFlight.leaseExpiresAt > currentMs) return StateChange(state, null)
+        if (!isFlushDue(state, config, currentMs)) return StateChange(state, null)
         messages = inFlight.messages + state.pending
         claimedFirstPendingAt = inFlight.firstPendingAt
     } else {
@@ -175,7 +177,7 @@ internal fun applyFlushFailure(
 ): StateChange<Unit> {
     if (state == null || state.inFlight?.claimId != claimId) return StateChange(state, Unit)
     val claimed = state.inFlight
-    val retryDelay = config.debounceMs.coerceAtLeast(1_000L)
+    val retryDelay = config.debounceMs.coerceAtLeast(MIN_RETRY_DELAY_MS)
     val nextState = state.copy(
         pending = claimed.messages + state.pending,
         inFlight = null,
@@ -194,7 +196,7 @@ internal fun evaluateAlertCooldown(
     val lastAlertedAt = state?.lastAlertedAt
     val lastAlertPriority = state?.lastAlertPriority
     val cooldownMs = config.alertCooldownMs
-    if (cooldownMs <= 0L || lastAlertedAt == null || atMs - lastAlertedAt >= cooldownMs) {
+    if (cooldownMs <= 0L || lastAlertedAt == null || atMs < lastAlertedAt || atMs - lastAlertedAt >= cooldownMs) {
         return CooldownDecision(
             suppressed = false,
             escalated = false,
@@ -225,15 +227,21 @@ internal fun applyRecordAlert(
     }
 }
 
-internal fun dueAt(state: ConversationState?): Long? {
+internal fun dueAt(state: ConversationState?, config: BufferConfig, atMs: Long): Long? {
     if (state == null) return null
     val inFlight = state.inFlight
-    if (inFlight != null) return inFlight.leaseExpiresAt
-    return if (state.pending.isNotEmpty()) state.nextFlushAt else null
+    val scheduledAt = when {
+        inFlight != null -> inFlight.leaseExpiresAt
+        state.pending.isNotEmpty() -> state.nextFlushAt ?: return null
+        else -> return null
+    }
+    val longestWait = if (inFlight != null) config.claimLeaseMs else maxOf(config.debounceMs, MIN_RETRY_DELAY_MS)
+    val clockMovedBack = scheduledAt > atMs + longestWait.coerceAtLeast(0L)
+    return if (clockMovedBack) atMs else scheduledAt
 }
 
-internal fun isFlushDue(state: ConversationState?, atMs: Long): Boolean {
-    val due = dueAt(state) ?: return false
+internal fun isFlushDue(state: ConversationState?, config: BufferConfig, atMs: Long): Boolean {
+    val due = dueAt(state, config, atMs) ?: return false
     return due <= atMs
 }
 

@@ -136,12 +136,12 @@ public fun escapeMarkupBounded(text: String, maxLength: Int): String {
 }
 
 public fun formatShortSender(sender: String): String {
-    val raw = sender.trim()
+    val raw = sender.jsTrim()
     if (raw.isEmpty() || raw.equals("unknown sender", ignoreCase = true)) return ""
     val angleMatch = angleAddressPattern.find(raw)
     if (angleMatch != null) {
-        val displayName = surroundingQuotesPattern.replace(angleMatch.groupValues[1].trim(), "").trim()
-        val address = angleMatch.groupValues[2].trim()
+        val displayName = surroundingQuotesPattern.replace(angleMatch.groupValues[1].jsTrim(), "").jsTrim()
+        val address = angleMatch.groupValues[2].jsTrim()
         val candidate = displayName.ifEmpty { address }
         return if (candidate.equals("unknown sender", ignoreCase = true)) "" else candidate
     }
@@ -150,21 +150,21 @@ public fun formatShortSender(sender: String): String {
 
 public fun buildEmailTitle(payload: EmailTitlePayload, maxLength: Int = 120): String {
     val shortSender = formatShortSender(payload.sender)
-    val subject = payload.subject.ifEmpty { payload.title }.ifEmpty { "Email Alert" }.trim().ifEmpty { "Email Alert" }
+    val subject = payload.subject.ifEmpty { payload.title }.ifEmpty { "Email Alert" }.jsTrim().ifEmpty { "Email Alert" }
     val combined = if (shortSender.isNotEmpty()) "$shortSender \u2014 $subject" else subject
     return truncateText(combined, maxLength)
 }
 
 public fun buildMetadataLines(payload: NotificationMetadataPayload): List<String> = buildList {
-    val sender = payload.sender.trim()
-    val to = payload.to.trim()
+    val sender = payload.sender.jsTrim()
+    val to = payload.to.jsTrim()
     if (sender.isNotEmpty()) add("From: $sender")
     if (to.isNotEmpty()) add("To: $to")
 }
 
 public fun buildFooterLines(payload: NotificationFooterPayload): List<String> = buildList {
-    val reason = payload.reason.trim()
-    val accountType = payload.accountType.trim()
+    val reason = payload.reason.jsTrim()
+    val accountType = payload.accountType.jsTrim()
     if (payload.includeReason && reason.isNotEmpty()) add("Reason: $reason")
     if (payload.includeAccountType && accountType.isNotEmpty()) add("Type: $accountType")
 }
@@ -176,9 +176,9 @@ public fun composeBoundedMessage(
     maxLength: Int? = null,
     maxBytes: Int? = null
 ): String {
-    val cleanHeader = header.trim()
-    val cleanBody = body.trim().ifEmpty { "(No message body)" }
-    val cleanFooter = footer.trim()
+    val cleanHeader = header.jsTrim()
+    val cleanBody = body.jsTrim().ifEmpty { "(No message body)" }
+    val cleanFooter = footer.jsTrim()
     val combined = listOf(cleanHeader, cleanBody, cleanFooter).filter { it.isNotEmpty() }.joinToString("\n\n")
     val fitsLength = maxLength == null || combined.length <= maxLength
     val fitsBytes = maxBytes == null || utf8ByteLength(combined) <= maxBytes

@@ -5,10 +5,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-private const val JS_WHITESPACE_CHARS = "[ \\t\\n\\r\\u000B\\f\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"
-
 private val untrustedDelimiterPattern = Regex(
-    "<($JS_WHITESPACE_CHARS*/?$JS_WHITESPACE_CHARS*untrusted_message\\b[^>]*)>",
+    "<([$JS_SPACE_CHARS]*/?[$JS_SPACE_CHARS]*untrusted_message$JS_WORD_END[^>]*)>",
     RegexOption.IGNORE_CASE
 )
 
@@ -81,6 +79,6 @@ internal fun composeBoxPrompt(
 }
 
 private fun formatExclusionLine(category: PromptCategory): String {
-    val guidance = if (category.promptGuidance.trim().isNotEmpty()) category.promptGuidance else category.label
+    val guidance = if (category.promptGuidance.jsTrim().isNotEmpty()) category.promptGuidance else category.label
     return "- ${category.id} (${category.label}): $guidance"
 }

@@ -104,7 +104,7 @@ class CompanionEnvelopeTest {
             )
         }
 
-        val withUnknown = """{"type":"alert","alertId":"a1","sentAt":"2026-01-01T00:00:00Z","title":"Hi","futureField":{"nested":true}}"""
+        val withUnknown = """{"type":"alert","alertId":"a1","sentAt":"2026-01-01T00:00:00Z","title":"Hi","accountType":null,"futureField":{"nested":true}}"""
         val ct = cipher.seal(key, iv, buildCompanionAad(deviceId), withUnknown.encodeToByteArray())
         val opened = codec.open(frameJson(dataVal = JsonPrimitive(Base64.Default.encode(ct))), deviceId, key)
         assertTrue(opened is CompanionFrameResult.Opened)

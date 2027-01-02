@@ -182,7 +182,7 @@ private fun assertIngestResult(scenarioName: String, result: IngestResult, expec
                 assertEquals(
                     "$scenarioName: messageIds",
                     ids.map { it.jsonPrimitive.content },
-                    flushed.batch!!.messages.map { it.messageId }
+                    flushed.batch.messages.map { it.messageId }
                 )
             }
         }

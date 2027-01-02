@@ -27,48 +27,7 @@ class RulesTest {
 
     @Test
     fun `js regex translator matches table of js semantics`() {
-        data class Case(val name: String, val pattern: String, val flags: String, val text: String, val expected: Boolean)
-
-        val cases = listOf(
-            Case("dollar without m rejects trailing newline", "^foo$", "", "foo\n", false),
-            Case("dollar without m matches exact end", "^foo$", "", "foo", true),
-            Case("dollar with m matches before newline", "^foo$", "m", "bar\nfoo\nbaz", true),
-            Case("caret with m matches after cr", "^foo$", "m", "bar\rfoo", true),
-            Case("dot without s excludes newline", "a.b", "", "a\nb", false),
-            Case("dot without s matches u0085", "a.b", "", "a\u0085b", true),
-            Case("dot with s matches newline", "a.b", "s", "a\nb", true),
-            Case("literal bracket in class without v", "[a[b]", "", "[", true),
-            Case("literal ampersands in class without v", "[a&&b]", "", "&", true),
-            Case("unicode space matches nbsp", "\\s", "", "\u00A0", true),
-            Case("unicode space matches ideographic space", "\\s", "", "\u3000", true),
-            Case("unicode non-space excludes nbsp", "\\S", "", "\u00A0", false),
-            Case("mixed negated space class matches space", "[^a\\S]", "", "\u00A0", true),
-            Case("mixed negated space class excludes a", "[^a\\S]", "", "a", false),
-            Case("mixed positive space class matches a", "[a\\S]", "", "a", true),
-            Case("mixed positive space class excludes nbsp", "[a\\S]", "", "\u00A0", false),
-            Case("dotall idiom matches newline", "[\\s\\S]", "", "\n", true),
-            Case("negated dotall idiom matches nothing", "[^\\s\\S]", "", "a", false),
-            Case("empty negated class matches newline", "[^]", "", "\n", true),
-            Case("empty class matches nothing", "[]", "", "a", false),
-            Case("ascii digit rejects arabic-indic digit with u flag", "^\\d+$", "u", "\u0661\u0662", false),
-            Case("ascii word rejects accented letter with u flag", "^\\w+$", "u", "caf\u00E9", false),
-            Case("unicode ignore case matches accented letter with iu", "caf\u00E9", "iu", "CAF\u00C9", true),
-            Case("ascii boundary treats accented letter as non-word", "\\bfoo\\b", "u", "\u00E9foo\u00E9", true),
-            Case("named group with underscore and backref", "(?<_tag>ab)-\\k<_tag>", "", "ab-ab", true),
-            Case("named group mismatch", "(?<_tag>ab)-\\k<_tag>", "", "ab-cd", false),
-            Case("sticky flag matches at index 0", "foo", "y", "foobar", true),
-            Case("sticky flag rejects later index", "bar", "y", "foobar", false),
-            Case("global flag finds match", "bar", "g", "foobar", true),
-            Case("d flag accepted", "foo", "d", "foo", true),
-            Case("backspace escape inside class", "[\\b]", "", "\u0008", true),
-            Case("unicode code point escape", "\\u{1F600}", "u", "\uD83D\uDE00", true),
-            Case("v mode intersection class", "[[a-z]&&[d-f]]", "v", "e", true),
-            Case("v mode intersection excludes outside", "[[a-z]&&[d-f]]", "v", "a", false),
-            Case("lazy quantifier matches", "a+?", "", "aaa", true),
-            Case("lazy optional quantifier matches", "a??b", "", "b", true)
-        )
-
-        for (case in cases) {
+        for (case in jsRegexCases) {
             val compiled = compileJsRegex(case.pattern, case.flags)
             assertNotNull("${case.name}: failed to compile /${case.pattern}/${case.flags}", compiled)
             assertEquals(case.name, case.expected, compiled!!.test(case.text))
@@ -85,14 +44,15 @@ class RulesTest {
             "(?i)abc" to "",
             "(?i:abc)" to "",
             "(?>abc)" to "",
-            "\\Qabc\\E" to "",
-            "\\Aabc" to "",
-            "abc\\Z" to "",
-            "\\h" to "",
             "abc" to "ii",
             "abc" to "uv",
             "abc" to "x",
-            "[unclosed" to ""
+            "[unclosed" to "",
+            "\\h" to "u",
+            "a}" to "u",
+            "\\p{Nope}" to "u",
+            "[\\w-z]" to "u",
+            "[a--b]" to "v"
         )
         for ((body, flags) in rejectedPatterns) {
             assertNull("Expected rejection for /$body/$flags", compileJsRegex(body, flags))

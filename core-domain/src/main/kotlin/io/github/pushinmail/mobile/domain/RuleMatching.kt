@@ -15,13 +15,13 @@ private data class SenderFields(
 public fun matchesSenderPattern(sender: SenderIdentity, patterns: List<String>): String? {
     val normalized = normalizeRuleList(patterns)
     if (normalized.isEmpty()) return null
-    val address = sender.address.trim().lowercase()
+    val address = sender.address.jsTrim().lowercase()
     val domain = extractDomain(address)
     val fullFormatted = formatSender(sender).lowercase()
     val fields = SenderFields(
-        id = sender.id.trim().lowercase(),
-        handle = sender.handle.trim().lowercase(),
-        displayName = sender.displayName.trim().lowercase(),
+        id = sender.id.jsTrim().lowercase(),
+        handle = sender.handle.jsTrim().lowercase(),
+        displayName = sender.displayName.jsTrim().lowercase(),
         address = address,
         domain = domain,
         full = if (fullFormatted == "unknown sender") "" else fullFormatted
@@ -52,7 +52,7 @@ private fun matchSenderFields(fields: SenderFields, patterns: List<String>): Str
         val colonIdx = lower.indexOf(':')
         if (colonIdx > 0) {
             val prefix = lower.substring(0, colonIdx)
-            val value = pattern.substring(colonIdx + 1).trim()
+            val value = pattern.substring(colonIdx + 1).jsTrim()
             if (prefix == "id" && matchTextValue(fields.id, value, exactOnly = true)) return pattern
             if (prefix == "handle" && matchHandleValue(fields.handle, value)) return pattern
             if (prefix == "name" && matchTextValue(fields.displayName, value, exactOnly = false)) return pattern
@@ -74,16 +74,16 @@ private fun matchSenderFields(fields: SenderFields, patterns: List<String>): Str
 public fun matchesConversationPattern(conversation: Conversation?, patterns: List<String>): String? {
     val normalized = normalizeRuleList(patterns)
     if (normalized.isEmpty() || conversation == null) return null
-    val id = conversation.id.trim().lowercase()
-    val type = conversation.type.trim().lowercase()
-    val name = conversation.name.trim().lowercase()
+    val id = conversation.id.jsTrim().lowercase()
+    val type = conversation.type.jsTrim().lowercase()
+    val name = conversation.name.jsTrim().lowercase()
 
     for (pattern in normalized) {
         val lower = pattern.lowercase()
         val colonIdx = lower.indexOf(':')
         if (colonIdx > 0) {
             val prefix = lower.substring(0, colonIdx)
-            val value = pattern.substring(colonIdx + 1).trim()
+            val value = pattern.substring(colonIdx + 1).jsTrim()
             if (prefix == "id" && matchTextValue(id, value, exactOnly = true)) return pattern
             if (prefix == "type" && matchTextValue(type, value, exactOnly = true)) return pattern
             if (prefix == "name" && matchTextValue(name, value, exactOnly = false)) return pattern
@@ -114,11 +114,11 @@ public fun matchesKeyword(text: String, keywords: List<String>): String? {
 }
 
 internal fun normalizeRuleList(patterns: List<String>): List<String> =
-    patterns.map { it.trim() }.filter { it.isNotEmpty() }
+    patterns.map { it.jsTrim() }.filter { it.isNotEmpty() }
 
 private fun extractEmailAddress(sender: String): String {
     val match = angleBracketAddressRegex.find(sender)
-    return (match?.groupValues?.get(1) ?: sender).trim().lowercase()
+    return (match?.groupValues?.get(1) ?: sender).jsTrim().lowercase()
 }
 
 private fun extractDomain(address: String): String =
@@ -127,7 +127,7 @@ private fun extractDomain(address: String): String =
 private fun matchesWildcard(value: String, pattern: String): Boolean {
     if (value.isEmpty()) return false
     val regexPattern = buildString {
-        append("\\A")
+        append("(?u)\\A")
         for (ch in pattern) {
             when (ch) {
                 '*' -> append("[^\\r\\n\\u2028\\u2029]*")

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 public data class TriageSettings(
     val rules: RuleSet = RuleSet(),
-    val maxBodyLength: Int = 4000
+    val maxBodyLength: Int = 2000
 )
 
 @Serializable

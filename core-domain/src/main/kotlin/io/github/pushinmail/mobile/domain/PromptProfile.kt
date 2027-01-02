@@ -120,8 +120,8 @@ public fun normalizePromptProfile(profile: JsonElement?): PromptProfile {
                 DEFAULT_PROMPT_PROFILE.categories
             }
             PromptProfile(
-                id = jsOrFallbackString(profile["id"], "custom").trim(),
-                name = jsOrFallbackString(profile["name"], "Custom Triage Profile").trim(),
+                id = jsOrFallbackString(profile["id"], "custom").jsTrim(),
+                name = jsOrFallbackString(profile["name"], "Custom Triage Profile").jsTrim(),
                 categories = categories,
                 mode = if (boxMode) "boxes" else null,
                 priorityMode = if (boxMode) jsTruthy(profile["priorityMode"]) else false
@@ -135,25 +135,25 @@ public fun normalizePromptProfile(profile: PromptProfile?): PromptProfile {
     if (profile == null) return DEFAULT_PROMPT_PROFILE
     val boxMode = isBoxProfile(profile)
     val categories = profile.categories.mapIndexed { index, cat ->
-        val id = cat.id.ifEmpty { "category_${index + 1}" }.trim()
+        val id = cat.id.ifEmpty { "category_${index + 1}" }.jsTrim()
         val priority = clampPriority(cat.priority.toDouble())
         val rawNotify = cat.notify.lowercase()
         val notify = if (rawNotify in VALID_NOTIFY_POLICIES) rawNotify else defaultNotifyForPriority(priority)
         PromptCategory(
             id = id,
-            label = cat.label.ifEmpty { id }.trim(),
+            label = cat.label.ifEmpty { id }.jsTrim(),
             priority = priority,
             notify = notify,
             enabled = cat.enabled,
             quietHoursOverride = cat.quietHoursOverride,
-            promptGuidance = if (boxMode) cat.promptGuidance else cat.promptGuidance.trim(),
+            promptGuidance = if (boxMode) cat.promptGuidance else cat.promptGuidance.jsTrim(),
             targetFilter = cat.targetFilter?.let { JsonObject(it.toMap()) },
             locked = cat.locked
         )
     }
     return PromptProfile(
-        id = profile.id.ifEmpty { "custom" }.trim(),
-        name = profile.name.ifEmpty { "Custom Triage Profile" }.trim(),
+        id = profile.id.ifEmpty { "custom" }.jsTrim(),
+        name = profile.name.ifEmpty { "Custom Triage Profile" }.jsTrim(),
         categories = categories,
         mode = if (boxMode) "boxes" else null,
         priorityMode = if (boxMode) profile.priorityMode else false
@@ -164,12 +164,12 @@ public fun activeBoxCategories(profile: PromptProfile?): ActiveBoxCategories {
     val normalized = normalizePromptProfile(profile)
     val enabled = normalized.categories.filter { it.enabled }
     val rawInclusions = enabled
-        .filter { it.priority > 0 && it.notify != "never" && it.promptGuidance.trim().isNotEmpty() }
+        .filter { it.priority > 0 && it.notify != "never" && it.promptGuidance.jsTrim().isNotEmpty() }
         .sortedByDescending { it.priority }
     val usingDefaultInclusions = rawInclusions.isEmpty()
     val inclusions = if (usingDefaultInclusions) DEFAULT_URGENT_BOX_CATEGORIES else rawInclusions
     val exclusions = enabled.filter {
-        (it.priority == 0 || it.notify == "never") && (it.locked || it.promptGuidance.trim().isNotEmpty())
+        (it.priority == 0 || it.notify == "never") && (it.locked || it.promptGuidance.jsTrim().isNotEmpty())
     }
     val lockedExclusions = exclusions.filter { it.locked }
     val userExclusions = exclusions.filter { !it.locked }
@@ -218,7 +218,7 @@ private fun defaultNotifyForPriority(priority: Int): String = if (priority == 0)
 
 private fun normalizeCategoryJson(raw: JsonElement, index: Int, preserveGuidance: Boolean): PromptCategory? {
     val obj = raw as? JsonObject ?: return null
-    val id = jsOrFallbackString(obj["id"], "category_${index + 1}").trim()
+    val id = jsOrFallbackString(obj["id"], "category_${index + 1}").jsTrim()
     val priority = clampPriority(jsToNumber(obj["priority"]))
     val rawNotify = jsOrFallbackString(obj["notify"], "").lowercase()
     val notify = if (rawNotify in VALID_NOTIFY_POLICIES) rawNotify else defaultNotifyForPriority(priority)
@@ -227,14 +227,14 @@ private fun normalizeCategoryJson(raw: JsonElement, index: Int, preserveGuidance
     val guidance = if (preserveGuidance) {
         jsNullishString(obj["promptGuidance"])
     } else {
-        jsOrFallbackString(obj["promptGuidance"], "").trim()
+        jsOrFallbackString(obj["promptGuidance"], "").jsTrim()
     }
     val lockedPrimitive = obj["locked"] as? JsonPrimitive
     val locked = lockedPrimitive != null && !lockedPrimitive.isString && lockedPrimitive.booleanOrNull == true
     val targetFilter = (obj["targetFilter"] as? JsonObject)?.let { JsonObject(it.toMap()) }
     return PromptCategory(
         id = id,
-        label = jsOrFallbackString(obj["label"], id).trim(),
+        label = jsOrFallbackString(obj["label"], id).jsTrim(),
         priority = priority,
         notify = notify,
         enabled = enabled,
@@ -250,7 +250,7 @@ private fun jsToNumber(element: JsonElement?): Double? = when (element) {
     is JsonNull -> 0.0
     is JsonPrimitive -> when {
         element.isString -> {
-            val trimmed = element.content.trim()
+            val trimmed = element.content.jsTrim()
             if (trimmed.isEmpty()) 0.0 else trimmed.toDoubleOrNull()
         }
         element.booleanOrNull != null -> if (element.booleanOrNull == true) 1.0 else 0.0

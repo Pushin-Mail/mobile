@@ -9,8 +9,8 @@ private val domainLabelPattern = Regex(
     "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
     RegexOption.IGNORE_CASE
 )
-private val ipv4Pattern = Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$")
-private val forbiddenDeclarationPattern = Regex("<!(?:DOCTYPE|ENTITY)\\b", RegexOption.IGNORE_CASE)
+private val ipv4Pattern = Regex("^[0-9]{1,3}(?:\\.[0-9]{1,3}){3}$")
+private val forbiddenDeclarationPattern = Regex("<!(?:DOCTYPE|ENTITY)$JS_WORD_END", RegexOption.IGNORE_CASE)
 
 @Serializable
 public data class AutoconfigImapResult(
@@ -23,7 +23,7 @@ public data class AutoconfigImapResult(
 )
 
 public fun isSafePublicDomain(domain: String): Boolean {
-    val normalized = domain.trim().lowercase()
+    val normalized = domain.jsTrim().lowercase()
     if (normalized.isEmpty() || normalized.length > 253) return false
     if (normalized == "localhost" || normalized.endsWith(".localhost") || normalized.endsWith(".local")) return false
     if (ipv4Pattern.matches(normalized) || ':' in normalized) return false
@@ -154,7 +154,7 @@ private class AutoconfigXmlScanner(private val text: String) {
         val activeField = currentFieldTag
         if (activeField != null && tagName == activeField && openTags.size == imapServerDepth + 1) {
             if (currentFieldClean) {
-                val value = text.substring(currentFieldStart, closingStart).trim()
+                val value = text.substring(currentFieldStart, closingStart).jsTrim()
                 if (value.isNotEmpty()) assignField(activeField, value)
             }
             currentFieldTag = null

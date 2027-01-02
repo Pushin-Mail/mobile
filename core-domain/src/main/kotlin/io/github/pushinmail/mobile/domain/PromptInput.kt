@@ -52,15 +52,5 @@ internal fun formatChatLine(message: MessageEnvelope): String {
     }
     val attachments = formatAttachmentsLine(message.attachmentsMeta)
     val suffix = if (attachments.isNotEmpty()) " [attachments: $attachments]" else ""
-    return "$stamp${formatSender(message.sender)}:$quote ${message.bodyText}$suffix".trim()
-}
-
-private fun formatJsNumber(value: Double): String {
-    if (value == 0.0) return "0"
-    val asLong = value.toLong()
-    return if (asLong.toDouble() == value && value >= Long.MIN_VALUE.toDouble() && value <= Long.MAX_VALUE.toDouble()) {
-        asLong.toString()
-    } else {
-        value.toString()
-    }
+    return "$stamp${formatSender(message.sender)}:$quote ${message.bodyText}$suffix".jsTrim()
 }
