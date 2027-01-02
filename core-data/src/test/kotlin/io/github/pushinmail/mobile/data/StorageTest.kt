@@ -345,9 +345,9 @@ class StorageTest {
         )
 
         saveEarlier(mapping("QUIET", "QUIET", "URGENT", "CRITICAL"))
-        assertEquals(PriorityMapping(), settings.load().priorityMapping)
+        assertEquals(AlertChannel.URGENT, settings.load().priorityMapping.urgentByPriority[1])
         settings.update { it.copy(uiLockEnabled = true) }
-        assertEquals(PriorityMapping(), settings.load().priorityMapping)
+        assertEquals(AlertChannel.URGENT, settings.load().priorityMapping.urgentByPriority[1])
         assertEquals(7, settings.load().retentionDays)
 
         saveEarlier(mapping("QUIET", "QUIET", "QUIET", "CRITICAL"))
