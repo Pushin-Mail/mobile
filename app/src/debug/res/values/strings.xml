@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="test_alerts_action">Send test alerts</string>
+    <string name="test_phone_source">Test phone account</string>
+    <string name="test_server_source">Test server</string>
+    <string name="test_sender_builds">Build Bot</string>
+    <string name="test_sender_ann">Ann Example</string>
+    <string name="test_sender_ben">Ben Example</string>
+    <string name="test_build_title">Build failed on main</string>
+    <string name="test_build_first">Test alert: step 3 of 9 failed.</string>
+    <string name="test_build_update">Test alert: the retry failed too. This replaced the first one.</string>
+    <string name="test_invoice_title">Invoice due tomorrow</string>
+    <string name="test_invoice_text">Test alert: a second email thread stays separate.</string>
+    <string name="test_room_title">On-call room</string>
+    <string name="test_room_first">Test alert: can someone check the payment queue?</string>
+    <string name="test_room_second">Test alert: it is backed up again.</string>
+    <string name="test_quiet_title">Weekly report is ready</string>
+    <string name="test_quiet_text">Test alert: this one is quiet.</string>
+</resources>

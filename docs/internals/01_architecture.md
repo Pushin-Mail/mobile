@@ -58,6 +58,10 @@ Android locks a `NotificationChannel`'s sound and importance to user preferences
 
 Preserve `groupKey`, `threadId`, and `collapseId` for in-place collapsing, smart handoff intents to the user's native mail/chat app, and inline `"Not Urgent"` / `"Mute Thread"` actions.
 
+- **Identity is per source.** Notification tags and groups include the source, so the same thread on a paired server and on the phone never replaces the other. An alert is saved before it is shown. If notifications are blocked or showing it fails, the app shows the newest alert of each thread later, for up to 24 hours.
+- **Who the actions affect.** On phone accounts they add a local rule. On alerts from a paired server they silence that sender or thread on this phone only, because device tokens cannot change server settings. A value containing `*`, `,`, or a line break is never written as a rule, since a sender could use it to mute more than itself; it becomes an exact local mute.
+- **Handoff order.** A tap opens the provider's own app, then any mail app for email, then the alert inside Pushin Mail. The tap goes through an activity because Android 12+ blocks receivers that open activities.
+
 - **Anti-habituation contract (`background_sync`):** A permanent brand icon or launcher badge trains users to ignore real alerts, while Android expects Foreground Service channels at `>= IMPORTANCE_LOW` (using `IMPORTANCE_MIN` programmatically risks OS warnings or promotion). Whenever the on-demand Foreground Service is active, decouple `background_sync` visually from alert channels (`critical_alert`, `urgent_alert`, `quiet_alert`):
   - Create `background_sync` at `IMPORTANCE_LOW` with `setShowBadge(false)` so `background_sync` never adds a home-screen badge.
   - Use a distinct, understated neutral `smallIcon` (connection/sync glyph) on `background_sync`; reserve the bold Pushin Mail alert glyph strictly for real alerts.
@@ -68,6 +72,8 @@ Preserve `groupKey`, `threadId`, and `collapseId` for in-place collapsing, smart
 ## Encrypted retention, Keystore trap, and degraded mode
 
 - **SQLCipher retention (30-day rolling, configurable):** Retain full bounded `bodyText` (up to `maxBodyLength`) for urgent alerts (preserving `summarize: false` parity) and active pending `ConversationBuffer` bursts; retain metadata, triage reason, and a ~200-char preview snippet for suppressed audit entries.
+- **Retention scope.** The retention period covers alerts, suppressed entries, unfinished bursts, and seen-message IDs. A finished conversation keeps its recent context for one day only. Removing an account deletes its secrets first, then its cursors, bursts, mutes, and alerts.
+- **Secret files replace atomically.** `AtomicFile` only logs a failed rename, which would silently keep an old token, so [`SecretBlobStore.kt`](../../core-data/src/main/kotlin/io/github/pushinmail/mobile/data/secrets/SecretBlobStore.kt) moves files with a call that throws.
 - **Keystore locked-screen trap:** Background keys (SQLCipher DB key, account OAuth/IMAP credentials, E2EE device keys) must be hardware-backed and available **after first boot unlock**. Keep `setUserAuthenticationRequired(true)` off background keys so locked-screen sync and push decryption keep running; apply `BiometricPrompt` strictly as an optional UI-entry lock.
 - **Degraded-mode resilience:** Retry transient network drops with `WorkManager` exponential backoff. When Stage 2 Cloud AI is unreachable or out of quota, fall back automatically to deterministic rules + Stage 1 local filter (tagged `"Local fallback"`) and fire a single deduplicated **System Health** notification so auth or quota failures stay visible without alert storms.
 
