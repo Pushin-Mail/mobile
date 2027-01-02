@@ -37,7 +37,7 @@ Coding and QA agents need to run the whole app without accounts, network access,
 
 ## Author self-check
 
-Most blocking review findings answer one of these questions, and about a quarter come from re-reviews of a fix. Answer them for each changed path before review and after every fix:
+Most blocking review findings answer one of these questions, and fixes for findings often add new ones. Answer them for each changed path before review and after every fix:
 
 1. **Twice:** what happens if this runs twice, or two runs overlap?
 2. **Halfway:** what is lost or repeated if it fails, or the process stops, between any two writes or requests?
