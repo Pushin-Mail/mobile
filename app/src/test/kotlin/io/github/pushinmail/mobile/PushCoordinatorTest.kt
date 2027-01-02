@@ -138,6 +138,43 @@ class PushCoordinatorTest {
         assertEquals("the push app keeps serving while the type is reported", emptySet<String>(), socket.served)
         assertEquals(SyncResult.UNCHANGED, sync(builtIn))
         assertEquals("""{"pushEndpoint":"$APP_ENDPOINT","connectionType":"unifiedpush"}""", core.lastBody())
+
+        servers.deleteSecret(builtIn, ServerSecret.REPORTED_CONNECTION)
+        core.queuedStatuses += 400
+        assertEquals(SyncResult.CHANGED, sync(builtIn))
+        assertEquals("""{"pushEndpoint":"$TEST_TOPIC","connectionType":"mobile-e2ee"}""", core.lastBody())
+        assertEquals(setOf(builtIn), socket.served)
+    }
+
+    @Test
+    fun `a switch that stops between saving its type and its address is sent again as a new address`() = runTest {
+        listOf(ServerSecret.REPORTED_CONNECTION, ServerSecret.REGISTERED_ENDPOINT).forEach { failing ->
+            val source = servers.connectForPush(host = "${failing.code}.example.com")
+            coordinator.reconcile()
+            coordinator.onEndpoint(source, APP_ENDPOINT)
+            vault.failOnSave = failing.code
+            assertEquals(true, runCatching { endpoints.sync(source) }.isFailure)
+            vault.failOnSave = null
+            coordinator.reconcile()
+            assertEquals(setOf(source), socket.served)
+            assertEquals(SyncResult.CHANGED, sync(source))
+            assertEquals(APP_ENDPOINT, registered(source))
+            assertEquals(emptySet<String>(), socket.served)
+        }
+    }
+
+    @Test
+    fun `a refused old address does not discard a newer one`() = runTest {
+        val source = connectThroughApp()
+        servers.deleteSecret(source, ServerSecret.REPORTED_CONNECTION)
+        val newer = APP_ENDPOINT.replace("B", "C")
+        core.queuedStatuses += 400
+        core.beforeReply = {
+            core.beforeReply = {}
+            coordinator.onEndpoint(source, newer)
+        }
+        assertEquals(SyncResult.CHANGED, sync(source))
+        assertEquals(newer, registered(source))
     }
 
     @Test

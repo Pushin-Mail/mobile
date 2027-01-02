@@ -34,8 +34,8 @@ class PushEndpoints(
         val result = feed.call(server) { companion.replacePushEndpoint(it, address, connection) }
         return when (result) {
             is CompanionResult.Success -> {
-                val isSaved = servers.savePushState(server, ServerSecret.REGISTERED_ENDPOINT, address) &&
-                    servers.savePushState(server, ServerSecret.REPORTED_CONNECTION, connection.code)
+                val isSaved = servers.savePushState(server, ServerSecret.REPORTED_CONNECTION, connection.code) &&
+                    servers.savePushState(server, ServerSecret.REGISTERED_ENDPOINT, address)
                 if (isSaved && isNewAddress) SyncResult.CHANGED else SyncResult.UNCHANGED
             }
             is CompanionResult.Failure -> {
@@ -44,7 +44,7 @@ class PushEndpoints(
                     result.reason != CompanionFailure.REJECTED -> SyncResult.TRY_LATER
                     connection == PushConnection.BUILT_IN -> SyncResult.REFUSED
                     else -> {
-                        servers.deleteSecret(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT)
+                        if (wanted(sourceId)?.address == address) servers.deleteSecret(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT)
                         sync(sourceId)
                     }
                 }
