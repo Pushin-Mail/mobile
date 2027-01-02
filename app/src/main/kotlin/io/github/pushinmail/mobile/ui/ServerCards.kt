@@ -26,14 +26,21 @@ import io.github.pushinmail.mobile.data.storage.PairedServerEntity
 import io.github.pushinmail.mobile.data.storage.ServerStatus
 import io.github.pushinmail.mobile.servers.FeedResult
 
+enum class PushState(@get:StringRes val text: Int) {
+    PUSH_APP(R.string.push_through_app),
+    CONNECTED(R.string.push_connected),
+    CONNECTING(R.string.push_connecting)
+}
+
 data class ServerCardState(
     val sourceId: String,
     val label: String,
     val needsPairing: Boolean,
-    @param:StringRes val statusText: Int
+    @param:StringRes val statusText: Int,
+    val push: PushState
 )
 
-fun serverCardState(server: PairedServerEntity, label: String, lastResult: FeedResult?): ServerCardState {
+fun serverCardState(server: PairedServerEntity, label: String, lastResult: FeedResult?, push: PushState): ServerCardState {
     val needsPairing = server.status == ServerStatus.NEEDS_PAIRING
     return ServerCardState(
         sourceId = server.sourceId,
@@ -44,7 +51,8 @@ fun serverCardState(server: PairedServerEntity, label: String, lastResult: FeedR
             server.unauthorizedSince != null -> R.string.server_checking
             lastResult == FeedResult.UNAVAILABLE -> R.string.server_unavailable
             else -> R.string.server_connected
-        }
+        },
+        push = push
     )
 }
 
@@ -55,6 +63,7 @@ fun ServerCard(server: ServerCardState, actions: HomeActions) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(server.label, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(server.statusText), Modifier.testTag("server_status"))
+            if (!server.needsPairing) Text(stringResource(server.push.text), Modifier.testTag("server_push"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (server.needsPairing) {
                     Button(actions.connectServer, Modifier.testTag("server_pair_again")) {

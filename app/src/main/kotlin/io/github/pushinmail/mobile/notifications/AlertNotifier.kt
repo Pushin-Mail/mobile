@@ -8,6 +8,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.pushinmail.mobile.R
 import io.github.pushinmail.mobile.data.storage.AlertEntity
+import io.github.pushinmail.mobile.data.storage.isPlaceholder
 import io.github.pushinmail.mobile.data.storage.canIdentifySender
 import io.github.pushinmail.mobile.domain.AlertChannel
 import io.github.pushinmail.mobile.domain.truncateText
@@ -16,6 +17,8 @@ enum class PostResult { POSTED, BLOCKED }
 
 fun interface AlertPoster {
     fun post(alert: AlertEntity, channel: AlertChannel): PostResult
+
+    fun replace(shown: AlertEntity, alert: AlertEntity?, channel: AlertChannel) = Unit
 }
 
 internal data class NotificationPlacement(val tag: String, val group: String)
@@ -33,11 +36,21 @@ class AlertNotifier(private val context: Context) : AlertPoster {
 
     fun isBlocked(): Boolean = !manager.areNotificationsEnabled()
 
-    override fun post(alert: AlertEntity, channel: AlertChannel): PostResult = synchronized(groupUpdates) {
+    override fun post(alert: AlertEntity, channel: AlertChannel): PostResult = post(alert, channel, isSilent = false)
+
+    override fun replace(shown: AlertEntity, alert: AlertEntity?, channel: AlertChannel) = synchronized(groupUpdates) {
+        val placement = placementOf(shown)
+        if (placement.tag in childrenIn(placement.group)) {
+            if (alert != null) post(alert, channel, isSilent = true)
+            if (alert == null || placementOf(alert).tag != placement.tag) dismiss(placement)
+        }
+    }
+
+    private fun post(alert: AlertEntity, channel: AlertChannel, isSilent: Boolean): PostResult = synchronized(groupUpdates) {
         if (isBlocked()) return@synchronized PostResult.BLOCKED
         val visibleChannel = if (channel == AlertChannel.BACKGROUND_SYNC) AlertChannel.QUIET else channel
         val placement = placementOf(alert)
-        system.notify(placement.tag, ALERT_ID, alertNotification(alert, visibleChannel, placement))
+        system.notify(placement.tag, ALERT_ID, alertNotification(alert, visibleChannel, placement, isSilent))
         val others = childrenIn(placement.group) - placement.tag
         if (others.isNotEmpty()) {
             system.notify(placement.group, SUMMARY_ID, summaryNotification(alert, visibleChannel, placement, others.size + 1))
@@ -67,10 +80,15 @@ class AlertNotifier(private val context: Context) : AlertPoster {
     private fun alertNotification(
         alert: AlertEntity,
         channel: AlertChannel,
-        placement: NotificationPlacement
+        placement: NotificationPlacement,
+        isSilent: Boolean
     ): Notification {
         val strings = ContextCompat.getContextForLanguage(context)
-        val text = truncateText(alert.summary.ifBlank { alert.bodyText ?: alert.preview }, MAX_NOTIFICATION_TEXT)
+        val text = if (alert.isPlaceholder) {
+            strings.getString(R.string.alert_not_loaded)
+        } else {
+            truncateText(alert.summary.ifBlank { alert.bodyText ?: alert.preview }, MAX_NOTIFICATION_TEXT)
+        }
         val sender = alert.senderName.ifBlank { alert.senderAddress.ifBlank { alert.senderHandle } }
         return base(channel, placement)
             .setContentTitle(alert.title.ifBlank { strings.getString(R.string.alert_untitled) })
@@ -80,6 +98,7 @@ class AlertNotifier(private val context: Context) : AlertPoster {
             .setWhen(alert.receivedAt)
             .setShowWhen(true)
             .setAutoCancel(true)
+            .setSilent(isSilent)
             .setContentIntent(openAlertPendingIntent(context, alert))
             .setPublicVersion(
                 base(channel, placement).setContentTitle(strings.getString(R.string.alert_hidden_title)).build()

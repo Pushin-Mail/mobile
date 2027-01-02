@@ -12,6 +12,7 @@ class PushinMailApplication : Application() {
         super.onCreate()
         createAlertChannels(this)
         container.scope.launch { container.resumeWork() }
+        container.push.start()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

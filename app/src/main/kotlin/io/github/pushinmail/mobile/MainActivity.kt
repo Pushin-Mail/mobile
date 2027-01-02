@@ -21,6 +21,9 @@ import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.notifications.alertKeyFrom
 import io.github.pushinmail.mobile.notifications.createAlertChannels
+import io.github.pushinmail.mobile.push.PushApp
+import io.github.pushinmail.mobile.push.isBatteryRestricted
+import io.github.pushinmail.mobile.push.openBatterySettings
 import io.github.pushinmail.mobile.servers.PairingController
 import io.github.pushinmail.mobile.ui.HomeActions
 import io.github.pushinmail.mobile.ui.HomeRoute
@@ -32,6 +35,8 @@ class MainScreenState : ViewModel() {
     var notificationsBlocked by mutableStateOf(false)
     var canLock by mutableStateOf(false)
     var openedAlert by mutableStateOf<AlertKey?>(null)
+    var pushApps by mutableStateOf(emptyList<PushApp>())
+    var batteryRestricted by mutableStateOf(false)
     var pairing by mutableStateOf<PairingStep>(PairingStep.Closed)
 }
 
@@ -62,11 +67,14 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         container.scope.launch { container.refreshServersOnOpen() }
+        container.push.restore()
     }
 
     override fun onResume() {
         super.onResume()
         screen.canLock = canAuthenticate(this)
+        screen.pushApps = container.push.installedApps()
+        screen.batteryRestricted = isBatteryRestricted(this)
         refreshNotifications()
     }
 
@@ -88,6 +96,8 @@ class MainActivity : AppCompatActivity() {
             if (screen.openedAlert?.sourceId == sourceId) screen.openedAlert = null
             container.scope.launch { container.unpair(sourceId) }
         },
+        choosePushApp = { choice -> updateSettings { it.copy(pushDistributor = choice) } },
+        allowBackground = { openBatterySettings(this) },
         openAlert = { screen.openedAlert = it },
         eraseStorage = { container.scope.launch { container.eraseUnreadableData() } },
         sendTestAlerts = testAlerts?.let { send ->

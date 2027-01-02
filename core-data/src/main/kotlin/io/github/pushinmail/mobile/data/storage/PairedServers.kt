@@ -19,7 +19,8 @@ enum class ServerSecret(val code: String) {
     API_TOKEN("api-token"),
     E2EE_KEY("e2ee-key"),
     TOPIC_URL("topic-url"),
-    REGISTERED_ENDPOINT("registered-endpoint")
+    REGISTERED_ENDPOINT("registered-endpoint"),
+    DISTRIBUTOR_ENDPOINT("distributor-endpoint")
 }
 
 class NewPairing(
@@ -53,6 +54,7 @@ class PairedServers(
         }
         val sourceId = reused?.sourceId ?: addSource(pairing)
         try {
+            deleteSecret(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT)
             pairing.secrets.forEach { (name, value) -> saveSecret(sourceId, name, value) }
             database.withTransaction {
                 database.sources().deleteCursors(sourceId)
@@ -91,6 +93,9 @@ class PairedServers(
 
     suspend fun saveSecret(sourceId: String, name: ServerSecret, value: SecretValue) =
         withContext(Dispatchers.IO) { vault.save(SecretScope(sourceId, name.code), value) }
+
+    suspend fun deleteSecret(sourceId: String, name: ServerSecret) =
+        withContext(Dispatchers.IO) { vault.delete(SecretScope(sourceId, name.code)) }
 
     suspend fun readSecret(sourceId: String, name: ServerSecret): SecretValue? = withContext(Dispatchers.IO) {
         when (val read = vault.read(SecretScope(sourceId, name.code))) {

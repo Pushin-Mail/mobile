@@ -40,6 +40,8 @@ android {
         }
     }
 
+    sourceSets["test"].resources.directories += rootProject.file("conformance").path
+
     buildFeatures {
         compose = true
     }
@@ -92,11 +94,13 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.unifiedpush.connector)
     implementation(libs.zxing.core)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.robolectric)
 }

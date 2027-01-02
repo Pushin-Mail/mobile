@@ -9,6 +9,7 @@ import io.github.pushinmail.mobile.data.storage.AlertRecord
 import io.github.pushinmail.mobile.data.storage.AlertRepository
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.SettingsRepository
+import io.github.pushinmail.mobile.domain.AlertChannel
 import io.github.pushinmail.mobile.domain.PriorityMapper
 import io.github.pushinmail.mobile.domain.PrioritySignal
 import kotlin.coroutines.cancellation.CancellationException
@@ -33,14 +34,28 @@ class AlertDelivery(
     private val feedback = AlertFeedback(database, now)
 
     suspend fun deliver(record: AlertRecord): DeliveryResult {
+        fillPlaceholder(record)
         val mutedBy = feedback.suppressionFor(record)
         if (mutedBy != null) {
             val isNew = alerts.recordSuppressed(record, mutedBy)
             return if (isNew) DeliveryResult.Suppressed(mutedBy) else DeliveryResult.AlreadyHandled
         }
         alerts.recordDelivered(record, settings.load().triage.maxBodyLength)
-        val stored = alerts.find(record.sourceId, record.alertId)
-        return if (stored == null) DeliveryResult.AlreadyHandled else notifyOnce(stored)
+        return deliverSaved(record.sourceId, record.alertId)
+    }
+
+    suspend fun deliverSaved(sourceId: String, alertId: String): DeliveryResult =
+        alerts.find(sourceId, alertId)?.let { notifyOnce(it) } ?: DeliveryResult.AlreadyHandled
+
+    suspend fun fillPlaceholder(record: AlertRecord): Boolean = notifying.withLock {
+        val mutedBy = feedback.suppressionFor(record)
+        val placeholder = alerts.fillPlaceholder(record, settings.load().triage.maxBodyLength, mutedBy)
+            ?: return@withLock false
+        if (placeholder.notifiedAt != null) {
+            val filled = alerts.find(record.sourceId, record.alertId)?.takeIf { it.suppressionCode == null }
+            showSafely { poster.replace(placeholder, filled, channelFor(filled ?: placeholder)) }
+        }
+        true
     }
 
     suspend fun saveWithoutNotifying(record: AlertRecord) {
@@ -70,21 +85,24 @@ class AlertDelivery(
     }
 
     private suspend fun notify(alert: AlertEntity): DeliveryResult {
-        val mapper = PriorityMapper(settings.load().priorityMapping)
-        val channel = mapper.channelFor(
-            PrioritySignal(alert.priority, alert.categoryId, alert.quietHoursOverride, alert.isUrgent)
-        )
-        val result = try {
-            poster.post(alert, channel)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.e(LOG_TAG, "Could not show an alert: ${describeSafely(error)}")
-            return DeliveryResult.Failed(error)
-        }
-        if (result == PostResult.BLOCKED) return DeliveryResult.Blocked
+        var posted = PostResult.BLOCKED
+        showSafely { posted = poster.post(alert, channelFor(alert)) }?.let { return DeliveryResult.Failed(it) }
+        if (posted == PostResult.BLOCKED) return DeliveryResult.Blocked
         alerts.markNotified(alert, now())
         return DeliveryResult.Notified
+    }
+
+    private suspend fun channelFor(alert: AlertEntity): AlertChannel = PriorityMapper(settings.load().priorityMapping)
+        .channelFor(PrioritySignal(alert.priority, alert.categoryId, alert.quietHoursOverride, alert.isUrgent))
+
+    private suspend fun showSafely(show: suspend () -> Unit): Exception? = try {
+        show()
+        null
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.e(LOG_TAG, "Could not show an alert: ${describeSafely(error)}")
+        error
     }
 
     companion object {

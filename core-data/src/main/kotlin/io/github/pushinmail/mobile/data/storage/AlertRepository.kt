@@ -1,5 +1,6 @@
 package io.github.pushinmail.mobile.data.storage
 
+import androidx.room.withTransaction
 import io.github.pushinmail.mobile.domain.SenderIdentity
 import io.github.pushinmail.mobile.domain.truncateText
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,10 @@ data class AlertRecord(
     val bodyIsPartial: Boolean = false
 )
 
+const val TRIAGE_PLACEHOLDER = "server_wakeup"
+
+val AlertEntity.isPlaceholder: Boolean get() = triageSource == TRIAGE_PLACEHOLDER
+
 class AlertRepository(private val database: PushinMailDatabase) {
     private val alerts = database.alerts()
 
@@ -43,6 +48,15 @@ class AlertRepository(private val database: PushinMailDatabase) {
 
     suspend fun recordSuppressed(alert: AlertRecord, suppressionCode: String): Boolean =
         alerts.insert(alert.toEntity(bodyText = null, suppressionCode = suppressionCode)) != IGNORED
+
+    suspend fun fillPlaceholder(alert: AlertRecord, maxBodyLength: Int, suppressionCode: String?): AlertEntity? =
+        database.withTransaction {
+            val placeholder = alerts.find(alert.sourceId, alert.alertId)?.takeIf(AlertEntity::isPlaceholder)
+                ?: return@withTransaction null
+            val body = truncateText(alert.bodyText, maxBodyLength).takeUnless { alert.bodyIsPartial || suppressionCode != null }
+            alerts.update(alert.toEntity(body, suppressionCode).copy(notifiedAt = placeholder.notifiedAt))
+            placeholder
+        }
 
     suspend fun find(sourceId: String, alertId: String): AlertEntity? = alerts.find(sourceId, alertId)
 
