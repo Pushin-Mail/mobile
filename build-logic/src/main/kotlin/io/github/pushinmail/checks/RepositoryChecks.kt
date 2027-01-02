@@ -25,9 +25,10 @@ private fun checkFile(root: File, path: String, file: File): List<String> {
 }
 
 private fun lookUp(root: File, path: String): RepositoryPath {
+    val rootPath = root.toPath().toAbsolutePath().normalize()
     val file = root.resolve(path)
     return when {
-        path == ".." || path.startsWith("../") -> RepositoryPath.Missing
+        !rootPath.resolve(path).normalize().startsWith(rootPath) -> RepositoryPath.Missing
         !file.exists() -> RepositoryPath.Missing
         file.isFile && path.endsWith(".md") -> RepositoryPath.Markdown(file.readText())
         else -> RepositoryPath.Other

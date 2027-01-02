@@ -33,6 +33,13 @@ class RepositoryChecksTest {
     }
 
     @Test
+    fun `follows java string rules in java files`() {
+        val textBlock = "String s = $quotes\n foo \\$quotes\n bar $quotes;\n// note"
+        assertEquals(listOf(4), findCommentLines("A.java", textBlock))
+        assertEquals(emptyList<Int>(), findCommentLines("A.java", "String s = \"\${ // text\";"))
+    }
+
+    @Test
     fun `allows only a first-line shebang`() {
         assertEquals(emptyList<Int>(), findCommentLines("a.sh", "#!/bin/sh\necho \"# text\""))
         assertEquals(listOf(2), findCommentLines("a.sh", "#!/bin/sh\n#!/bin/sh"))
@@ -40,6 +47,7 @@ class RepositoryChecksTest {
         assertEquals(listOf(1), findCommentLines("a.kt", "#!/bin/sh // note"))
         assertEquals(listOf(1), findCommentLines("a.yml", "key: value # note"))
         assertEquals(listOf(1), findCommentLines("a.yml", "msg: \"12\\\" TV\" # note"))
+        assertEquals(listOf(1), findCommentLines("a.yml", "title: don't panic # note"))
         assertEquals(listOf(1), findCommentLines("a.properties", " ! note"))
         assertEquals(emptyList<Int>(), findCommentLines("a.yml", "color: a#b"))
         assertEquals(listOf(2), findCommentLines("a.xml", "<a>\n<!-- note --></a>"))
@@ -89,7 +97,8 @@ class RepositoryChecksTest {
     fun `rejects platform APIs in the domain module`() {
         listOf(
             "val r = Runnable { }", "Runtime.getRuntime()", "Integer.parseInt(\"1\")", "pattern.format(1)",
-            "import kotlin.concurrent.thread", "import kotlin.system.exitProcess"
+            "import kotlin.concurrent.thread", "import kotlin.system.exitProcess",
+            "import kotlin.concurrent.*", "import kotlin.io.path.*", "import kotlin.system.*", "import kotlin.jvm.*"
         ).forEach { assertFalse(it, findPlatformReferences("A.kt", it).isEmpty()) }
         listOf("import android.util.Log", "val x = java.time.Instant.now()", "\"%d\".format(1)", "@JvmStatic fun a() {}")
             .forEach { assertFalse(it, findPlatformReferences("A.kt", it).isEmpty()) }
@@ -102,10 +111,13 @@ class RepositoryChecksTest {
         temporaryFolder.newFile("outside.md").writeText("# Outside")
         val leak = root.resolve("app/src/main/kotlin/build/Leak.kt").apply { parentFile.mkdirs() }
         leak.writeText("// note\nText(\"Hi\")")
-        val readme = root.resolve("README.md").apply { writeText("[x](../outside.md)") }
+        val leavingLinks = listOf(
+            "[a](../outside.md)", "[b](../../README.md)", "[c](..\\outside.md)", "[d](..%5Coutside.md)", "[e](../repo-other/a.md)"
+        )
+        val readme = root.resolve("README.md").apply { writeText(leavingLinks.joinToString(" ")) }
         val domain = root.resolve("core-domain/src/main/java/Leak.java").apply { parentFile.mkdirs() }
         domain.writeText("import java.io.File;")
-        assertEquals(4, findRepositoryProblems(root, listOf(leak, readme, domain)).size)
+        assertEquals(8, findRepositoryProblems(root, listOf(leak, readme, domain)).size)
     }
 
     @Test

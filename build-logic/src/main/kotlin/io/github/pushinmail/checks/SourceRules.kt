@@ -5,7 +5,7 @@ private val testTag = Regex("\\btestTag\\s*\\(\\s*\"[^\"]*\"\\s*\\)")
 private val namedTextLiteral =
     Regex("\\b(?:text|contentDescription|stateDescription|label|title)\\s*=\\s*(?:\"\"\"|\"[^\"])")
 private val platformReference =
-    Regex("\\b(?:android|androidx|dalvik|java|javax|sun|kotlin\\.(?:jvm|io\\.path|concurrent|system))\\.[a-zA-Z]")
+    Regex("\\b(?:android|androidx|dalvik|java|javax|sun|kotlin\\.(?:jvm|io\\.path|concurrent|system))\\.[a-zA-Z*]")
 private val jvmOnlyApi = Regex(
     "\\bCharsets\\.|\\bsynchronized\\s*\\(|\\.format\\s*\\(|\\.toByteArray\\(|::class\\.java\\b|@Jvm|@Volatile\\b|" +
         "@Synchronized\\b|\\.toPattern\\(|\\.(?:toUpperCase|toLowerCase)\\(|" +

@@ -49,10 +49,10 @@ sealed interface RepositoryPath {
 
 private fun resolveRelative(file: String, target: String): String {
     val segments = ArrayDeque(file.split('/').dropLast(1))
-    target.split('/').forEach { segment ->
+    target.replace('\\', '/').split('/').forEach { segment ->
         when (segment) {
             "", "." -> Unit
-            ".." -> if (segments.isEmpty()) segments += ".." else segments.removeLast()
+            ".." -> if (segments.isEmpty() || segments.last() == "..") segments += ".." else segments.removeLast()
             else -> segments += segment
         }
     }

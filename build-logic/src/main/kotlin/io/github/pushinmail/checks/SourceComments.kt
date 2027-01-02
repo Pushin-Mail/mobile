@@ -14,7 +14,7 @@ fun findCommentLines(path: String, text: String): List<Int> {
     return when (extension) {
         in markupExtensions -> lineNumbersOf(text, Regex("<!--"))
         in hashCommentExtensions -> findHashComments(text, extension)
-        in slashCommentExtensions -> SlashCommentScanner(text).scan()
+        in slashCommentExtensions -> SlashCommentScanner(text, isJava = extension == "java").scan()
         else -> emptyList()
     }
 }
@@ -35,18 +35,19 @@ private fun hasUnquotedHash(line: String): Boolean {
     var quote: Char? = null
     var escaped = false
     line.forEachIndexed { index, char ->
+        val startsWord = index == 0 || !line[index - 1].isLetterOrDigit()
         when {
             escaped -> escaped = false
             quote == '"' && char == '\\' -> escaped = true
             quote != null -> if (char == quote) quote = null
-            char == '"' || char == '\'' -> quote = char
+            (char == '"' || char == '\'') && startsWord -> quote = char
             char == '#' && (index == 0 || line[index - 1].isWhitespace()) -> return true
         }
     }
     return false
 }
 
-private class SlashCommentScanner(private val text: String) {
+private class SlashCommentScanner(private val text: String, private val isJava: Boolean) {
     private val commentLines = linkedSetOf<Int>()
     private var position = 0
 
@@ -69,7 +70,7 @@ private class SlashCommentScanner(private val text: String) {
                 }
                 text.startsWith("\"\"\"", position) -> {
                     position += 3
-                    scanString("\"\"\"", hasEscapes = false)
+                    scanString("\"\"\"", hasEscapes = isJava)
                 }
                 text[position] == '"' -> {
                     position++
@@ -95,7 +96,7 @@ private class SlashCommentScanner(private val text: String) {
         while (position < text.length) {
             when {
                 hasEscapes && text[position] == '\\' -> position += 2
-                text.startsWith("\${", position) -> {
+                !isJava && text.startsWith("\${", position) -> {
                     position += 2
                     scanCode(stopAtBrace = true)
                 }
