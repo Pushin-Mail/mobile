@@ -26,6 +26,7 @@ import io.github.pushinmail.mobile.data.storage.AlertRepository
 import io.github.pushinmail.mobile.data.storage.AppSettings
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.SettingsRepository
+import io.github.pushinmail.mobile.notifications.AlertKey
 
 class HomeActions(
     val turnOnNotifications: () -> Unit,
@@ -35,11 +36,15 @@ class HomeActions(
     val dismissKeystoreWarning: () -> Unit,
     val retryStorage: () -> Unit,
     val eraseStorage: () -> Unit,
+    val connectServer: () -> Unit,
+    val refreshServer: (String) -> Unit,
+    val removeServer: (String) -> Unit,
+    val openAlert: (AlertKey) -> Unit,
     val sendTestAlerts: (() -> Unit)?
 )
 
 @Composable
-fun HomeRoute(container: AppContainer, screen: MainScreenState, actions: HomeActions) {
+fun HomeRoute(container: AppContainer, screen: MainScreenState, actions: HomeActions, pairing: PairingActions) {
     val storage by container.storage.collectAsStateWithLifecycle()
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Scaffold(modifier = Modifier.semantics { testTagsAsResourceId = true }) { padding ->
@@ -47,7 +52,7 @@ fun HomeRoute(container: AppContainer, screen: MainScreenState, actions: HomeAct
                 when (val state = storage) {
                     StorageState.Opening -> CenteredMessage(R.string.home_loading, "home_loading")
                     is StorageState.Failed -> StorageProblem(state.failure?.needsReconnect == true, actions)
-                    is StorageState.Ready -> ReadyHome(container, state.database, screen, actions)
+                    is StorageState.Ready -> ReadyHome(container, state.database, screen, actions, pairing)
                 }
             }
         }
@@ -59,15 +64,19 @@ private fun ReadyHome(
     container: AppContainer,
     database: PushinMailDatabase,
     screen: MainScreenState,
-    actions: HomeActions
+    actions: HomeActions,
+    pairing: PairingActions
 ) {
     val settingsFlow = remember(database) { SettingsRepository(database).observe() }
     val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
     val current = settings ?: return CenteredMessage(R.string.home_loading, "home_loading")
-    LaunchedEffect(current.uiLockEnabled) { actions.hideFromRecents(current.uiLockEnabled) }
+    val hidden = current.uiLockEnabled || screen.pairing == PairingStep.Scanning
+    LaunchedEffect(hidden) { actions.hideFromRecents(hidden) }
     if (current.uiLockEnabled && screen.canLock && !screen.unlocked) {
         LaunchedEffect(Unit) { actions.unlock() }
         LockedScreen(actions.unlock)
+    } else if (screen.pairing != PairingStep.Closed) {
+        PairingScreen(screen.pairing, pairing)
     } else {
         UnlockedHome(container, database, screen, current, actions)
     }
@@ -86,12 +95,25 @@ private fun UnlockedHome(
     val softwareKeystore by produceState(false, container) { value = container.hasSoftwareKeystore() }
     val openedKey = screen.openedAlert
     val opened by produceState<AlertEntity?>(null, openedKey, database) {
-        value = openedKey?.let { AlertRepository(database).find(it.sourceId, it.alertId) }
+        val saved = openedKey?.let { AlertRepository(database).find(it.sourceId, it.alertId) }
+        value = saved
+        if (saved != null && saved.bodyText == null) {
+            container.serverFeed(database).loadFullText(saved)
+            value = AlertRepository(database).find(saved.sourceId, saved.alertId)
+        }
     }
+    val sourcesFlow = remember(database) { database.sources().observeAll() }
+    val sources by sourcesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val serversFlow = remember(database) { container.servers(database).observeAll() }
+    val servers by serversFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val feedResults by container.feedResults.collectAsStateWithLifecycle()
+    val labels = sources.associate { it.id to it.label }
     HomeScreen(
         state = HomeUiState(
             alerts = alerts,
             opened = opened,
+            sourceLabels = labels,
+            servers = servers.map { serverCardState(it, labels[it.sourceId].orEmpty(), feedResults[it.sourceId]) },
             notificationsBlocked = screen.notificationsBlocked,
             showKeystoreWarning = softwareKeystore && !settings.softwareKeystoreWarningSeen,
             lockEnabled = settings.uiLockEnabled,

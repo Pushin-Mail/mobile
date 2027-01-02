@@ -19,6 +19,22 @@ data class SourceEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long
 )
 
+enum class ServerStatus { CONNECTED, NEEDS_PAIRING }
+
+@Entity(
+    tableName = "paired_servers",
+    foreignKeys = [
+        ForeignKey(SourceEntity::class, ["id"], ["source_id"], onDelete = ForeignKey.CASCADE)
+    ]
+)
+data class PairedServerEntity(
+    @PrimaryKey @ColumnInfo(name = "source_id") val sourceId: String,
+    @ColumnInfo(name = "server_url") val serverUrl: String,
+    @ColumnInfo(name = "device_id") val deviceId: String,
+    val status: ServerStatus,
+    @ColumnInfo(name = "unauthorized_since") val unauthorizedSince: Long? = null
+)
+
 @Entity(
     tableName = "sync_cursors",
     primaryKeys = ["source_id", "stream"],

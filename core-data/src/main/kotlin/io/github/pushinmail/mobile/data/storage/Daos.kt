@@ -15,6 +15,9 @@ interface SourceDao {
     @Query("SELECT * FROM sources WHERE id = :id")
     suspend fun find(id: String): SourceEntity?
 
+    @Query("SELECT label FROM sources")
+    suspend fun labels(): List<String>
+
     @Query("SELECT * FROM sources ORDER BY created_at, id")
     fun observeAll(): Flow<List<SourceEntity>>
 
@@ -26,6 +29,36 @@ interface SourceDao {
 
     @Query("SELECT position FROM sync_cursors WHERE source_id = :sourceId AND stream = :stream")
     suspend fun cursor(sourceId: String, stream: String): String?
+
+    @Query("DELETE FROM sync_cursors WHERE source_id = :sourceId")
+    suspend fun deleteCursors(sourceId: String)
+}
+
+@Dao
+interface PairedServerDao {
+    @Upsert
+    suspend fun save(server: PairedServerEntity)
+
+    @Query("SELECT * FROM paired_servers WHERE source_id = :sourceId")
+    suspend fun find(sourceId: String): PairedServerEntity?
+
+    @Query("SELECT * FROM paired_servers ORDER BY rowid")
+    suspend fun all(): List<PairedServerEntity>
+
+    @Query("SELECT * FROM paired_servers ORDER BY rowid")
+    fun observeAll(): Flow<List<PairedServerEntity>>
+
+    @Query(
+        "UPDATE paired_servers SET unauthorized_since = :since " +
+            "WHERE source_id = :sourceId AND device_id = :deviceId AND status = 'CONNECTED'"
+    )
+    suspend fun setUnauthorizedSince(sourceId: String, deviceId: String, since: Long?)
+
+    @Query(
+        "UPDATE paired_servers SET status = 'NEEDS_PAIRING' " +
+            "WHERE source_id = :sourceId AND device_id = :deviceId AND status = 'CONNECTED'"
+    )
+    suspend fun markNeedsPairing(sourceId: String, deviceId: String): Int
 }
 
 @Dao
@@ -51,6 +84,12 @@ interface AlertDao {
 
     @Query("UPDATE alerts SET notified_at = :at WHERE source_id = :sourceId AND alert_id = :alertId")
     suspend fun markNotified(sourceId: String, alertId: String, at: Long)
+
+    @Query(
+        "UPDATE alerts SET body_text = :bodyText, preview = :preview " +
+            "WHERE source_id = :sourceId AND alert_id = :alertId AND suppression_code IS NULL AND body_text IS NULL"
+    )
+    suspend fun saveBody(sourceId: String, alertId: String, bodyText: String, preview: String): Int
 
     @Query("DELETE FROM alerts WHERE received_at < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long): Int

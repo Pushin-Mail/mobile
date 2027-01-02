@@ -21,8 +21,10 @@ import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.notifications.alertKeyFrom
 import io.github.pushinmail.mobile.notifications.createAlertChannels
+import io.github.pushinmail.mobile.servers.PairingController
 import io.github.pushinmail.mobile.ui.HomeActions
 import io.github.pushinmail.mobile.ui.HomeRoute
+import io.github.pushinmail.mobile.ui.PairingStep
 import kotlinx.coroutines.launch
 
 class MainScreenState : ViewModel() {
@@ -30,11 +32,13 @@ class MainScreenState : ViewModel() {
     var notificationsBlocked by mutableStateOf(false)
     var canLock by mutableStateOf(false)
     var openedAlert by mutableStateOf<AlertKey?>(null)
+    var pairing by mutableStateOf<PairingStep>(PairingStep.Closed)
 }
 
 class MainActivity : AppCompatActivity() {
     private val container by lazy { (application as PushinMailApplication).container }
     private val screen: MainScreenState by viewModels()
+    private val pairing = PairingController(this, { container }, { screen })
     private val permissionRequest = registerForActivityResult(RequestPermission()) { granted ->
         when {
             granted -> refreshNotifications()
@@ -47,12 +51,17 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         createAlertChannels(this)
         if (savedInstanceState == null) screen.openedAlert = alertKeyFrom(intent)
-        setContent { HomeRoute(container, screen, homeActions()) }
+        setContent { HomeRoute(container, screen, homeActions(), pairing.actions) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         alertKeyFrom(intent)?.let { screen.openedAlert = it }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.scope.launch { container.refreshServersOnOpen() }
     }
 
     override fun onResume() {
@@ -73,6 +82,10 @@ class MainActivity : AppCompatActivity() {
         hideFromRecents = ::setSecure,
         dismissKeystoreWarning = { updateSettings { it.copy(softwareKeystoreWarningSeen = true) } },
         retryStorage = { container.scope.launch { container.resumeWork() } },
+        connectServer = pairing::start,
+        refreshServer = { sourceId -> container.scope.launch { container.refreshServer(sourceId) } },
+        removeServer = { sourceId -> container.scope.launch { container.unpair(sourceId) } },
+        openAlert = { screen.openedAlert = it },
         eraseStorage = { container.scope.launch { container.eraseUnreadableData() } },
         sendTestAlerts = testAlerts?.let { send ->
             {

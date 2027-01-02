@@ -31,11 +31,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.pushinmail.mobile.R
 import io.github.pushinmail.mobile.data.storage.AlertEntity
+import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.testAlertsLabel
 
 data class HomeUiState(
     val alerts: List<AlertEntity>?,
     val opened: AlertEntity?,
+    val sourceLabels: Map<String, String>,
+    val servers: List<ServerCardState>,
     val notificationsBlocked: Boolean,
     val showKeystoreWarning: Boolean,
     val lockEnabled: Boolean,
@@ -55,7 +58,13 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
         if (state.showKeystoreWarning) {
             item { NoticeCard(keystoreNotice, "home_keystore", actions.dismissKeystoreWarning) }
         }
-        state.opened?.let { alert -> item { AlertCard(alert, opened = true) } }
+        state.opened?.let { alert -> item { AlertCard(alert, state.sourceLabels[alert.sourceId], actions, opened = true) } }
+        items(state.servers, key = { "server:${it.sourceId}" }) { ServerCard(it, actions) }
+        item {
+            OutlinedButton(actions.connectServer, Modifier.fillMaxWidth().testTag("home_connect_server")) {
+                Text(stringResource(R.string.home_connect_server))
+            }
+        }
         item { LockToggle(state.lockEnabled, state.canLock, actions.setLock) }
         actions.sendTestAlerts?.let { send ->
             item {
@@ -70,18 +79,22 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
         items(
             items = state.alerts.orEmpty().filterNot { it == state.opened },
             key = { "${it.sourceId.length}:${it.sourceId}:${it.alertId}" }
-        ) { AlertCard(it, opened = false) }
+        ) { AlertCard(it, state.sourceLabels[it.sourceId], actions, opened = false) }
     }
 }
 
 @Composable
-private fun AlertCard(alert: AlertEntity, opened: Boolean) {
+private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeActions, opened: Boolean) {
     val colors = if (opened) {
         CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     } else {
         CardDefaults.cardColors()
     }
-    Card(Modifier.fillMaxWidth().testTag(if (opened) "home_opened_alert" else "home_alert"), colors = colors) {
+    Card(
+        onClick = { actions.openAlert(AlertKey(alert.sourceId, alert.alertId)) },
+        modifier = Modifier.fillMaxWidth().testTag(if (opened) "home_opened_alert" else "home_alert"),
+        colors = colors
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = alert.title.ifBlank { stringResource(R.string.alert_untitled) },
@@ -96,6 +109,10 @@ private fun AlertCard(alert: AlertEntity, opened: Boolean) {
                 maxLines = if (opened) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis
             )
+            if (opened && alert.summary.isNotBlank()) Text(alert.bodyText ?: alert.preview, Modifier.testTag("home_opened_body"))
+            sourceLabel?.let {
+                Text(it, Modifier.testTag("home_alert_source"), style = MaterialTheme.typography.labelSmall)
+            }
             Text(
                 text = DateUtils.getRelativeTimeSpanString(alert.receivedAt).toString(),
                 style = MaterialTheme.typography.labelSmall

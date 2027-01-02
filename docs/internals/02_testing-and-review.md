@@ -67,6 +67,10 @@ Mocks written from documentation repeat its mistakes. Before building on an exte
 2. **Layer 2 — Clean-context review:** Independent read-only pass against [REVIEW.md](../../REVIEW.md) (creator != reviewer), confirming the **risk tier**, invariants, and doc accuracy.
 3. **Layer 3 — Human review:** Maintainer reviews the **evidence packet** ([CONTRIBUTING.md](../../CONTRIBUTING.md)), **risk tier**, and design trade-offs (Tier 2 requires `@HaHaBlah` approval and an explicit rollback plan).
 
+### Live runs against a local server
+
+Pairing accepts only HTTPS addresses, in every build. To test against a server on your computer, put a TLS proxy with a throwaway certificate authority in front of it, and install that authority on the emulator. Only debug builds trust authorities the user installed ([`debug_network_security_config.xml`](../../app/src/debug/res/xml/debug_network_security_config.xml)). Remove it after the run.
+
 ## Incident-to-rule loop
 
 When a bug reaches users or fails a **live** **canary** probe:

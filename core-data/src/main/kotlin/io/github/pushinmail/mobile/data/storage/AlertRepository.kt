@@ -22,14 +22,24 @@ data class AlertRecord(
     val categoryId: String? = null,
     val priority: Int,
     val isUrgent: Boolean,
-    val quietHoursOverride: Boolean = false
+    val quietHoursOverride: Boolean = false,
+    val bodyIsPartial: Boolean = false
 )
 
 class AlertRepository(private val database: PushinMailDatabase) {
     private val alerts = database.alerts()
 
-    suspend fun recordDelivered(alert: AlertRecord, maxBodyLength: Int): Boolean =
-        alerts.insert(alert.toEntity(truncateText(alert.bodyText, maxBodyLength), suppressionCode = null)) != IGNORED
+    suspend fun recordDelivered(alert: AlertRecord, maxBodyLength: Int, notifiedAt: Long? = null): Boolean {
+        val body = truncateText(alert.bodyText, maxBodyLength).takeUnless { alert.bodyIsPartial }
+        return alerts.insert(alert.toEntity(body, suppressionCode = null).copy(notifiedAt = notifiedAt)) != IGNORED
+    }
+
+    suspend fun saveFullBody(alert: AlertEntity, bodyText: String, maxBodyLength: Int): Boolean = alerts.saveBody(
+        alert.sourceId,
+        alert.alertId,
+        truncateText(bodyText, maxBodyLength),
+        truncateText(bodyText, PREVIEW_LENGTH)
+    ) > 0
 
     suspend fun recordSuppressed(alert: AlertRecord, suppressionCode: String): Boolean =
         alerts.insert(alert.toEntity(bodyText = null, suppressionCode = suppressionCode)) != IGNORED

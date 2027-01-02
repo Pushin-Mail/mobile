@@ -2,6 +2,8 @@ package io.github.pushinmail.mobile
 
 import android.content.Context
 import android.util.Log
+import io.github.pushinmail.mobile.connectors.companion.CompanionClient
+import io.github.pushinmail.mobile.connectors.companion.createCompanionHttp
 import io.github.pushinmail.mobile.data.secrets.AndroidKeystoreBridge
 import io.github.pushinmail.mobile.data.secrets.BackgroundKeys
 import io.github.pushinmail.mobile.data.secrets.DatabaseKeySource
@@ -12,11 +14,17 @@ import io.github.pushinmail.mobile.data.secrets.SecretFailure
 import io.github.pushinmail.mobile.data.secrets.SecretVault
 import io.github.pushinmail.mobile.data.secrets.SecretVaultException
 import io.github.pushinmail.mobile.data.secrets.describeSafely
+import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.Retention
 import io.github.pushinmail.mobile.data.storage.openEncryptedDatabase
 import io.github.pushinmail.mobile.notifications.AlertDelivery
 import io.github.pushinmail.mobile.notifications.AlertNotifier
+import io.github.pushinmail.mobile.servers.FeedResult
+import io.github.pushinmail.mobile.servers.ServerFeed
+import io.github.pushinmail.mobile.servers.ServerPairing
+import io.github.pushinmail.mobile.servers.enqueueServerCheck
+import io.ktor.client.HttpClient
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -25,11 +33,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 const val LOG_TAG = "PushinMail"
+private const val AUTO_REFRESH_INTERVAL_MS = 5L * 60 * 1000
 
 sealed interface StorageState {
     data object Opening : StorageState
@@ -43,13 +53,17 @@ class AppContainer(
     private val keyProtection: () -> KeyProtection,
     private val openDatabase: () -> PushinMailDatabase,
     private val deleteDatabase: () -> Unit,
-    val now: () -> Long = System::currentTimeMillis
+    val now: () -> Long = System::currentTimeMillis,
+    newHttpClient: () -> HttpClient = ::createCompanionHttp,
+    private val scheduleServerCheck: (String) -> Unit = { enqueueServerCheck(context, it) }
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
             CoroutineExceptionHandler { _, error -> Log.e(LOG_TAG, "Background work failed: ${describeSafely(error)}") }
     )
     val notifier = AlertNotifier(context)
+    private val companion by lazy { CompanionClient(newHttpClient()) }
+    private val pairingCalls = Mutex()
     private val opening = Mutex()
     private val state = MutableStateFlow<StorageState>(StorageState.Opening)
     val storage: StateFlow<StorageState> = state.asStateFlow()
@@ -75,6 +89,37 @@ class AppContainer(
     }
 
     fun delivery(database: PushinMailDatabase) = AlertDelivery(database, notifier, now)
+
+    fun servers(database: PushinMailDatabase) = PairedServers(database, vault, now)
+
+    fun pairing(database: PushinMailDatabase) = ServerPairing(servers(database), companion, pairingCalls)
+
+    fun serverFeed(database: PushinMailDatabase) =
+        ServerFeed(database, servers(database), companion, delivery(database), now, scheduleServerCheck)
+
+    private val refreshed = MutableStateFlow<Map<String, FeedResult>>(emptyMap())
+    val feedResults: StateFlow<Map<String, FeedResult>> = refreshed.asStateFlow()
+    private var lastAutoRefresh: Long? = null
+
+    suspend fun refreshServer(sourceId: String) {
+        val database = open() ?: return
+        val result = serverFeed(database).refresh(sourceId)
+        refreshed.update { it + (sourceId to result) }
+    }
+
+    suspend fun refreshServersOnOpen() {
+        val database = open() ?: return
+        val last = lastAutoRefresh
+        if (last != null && now() - last in 0 until AUTO_REFRESH_INTERVAL_MS) return
+        lastAutoRefresh = now()
+        servers(database).all().forEach { refreshServer(it.sourceId) }
+    }
+
+    suspend fun unpair(sourceId: String) {
+        val database = open() ?: return
+        servers(database).remove(sourceId)
+        notifier.dismissSource(sourceId)
+    }
 
     suspend fun hasSoftwareKeystore(): Boolean = withContext(Dispatchers.IO) {
         try {

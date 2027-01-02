@@ -30,5 +30,12 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core-domain"))
+    api(project(":core-domain"))
+    api(libs.ktor.client.core)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.ktor.client.okhttp)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
 }
