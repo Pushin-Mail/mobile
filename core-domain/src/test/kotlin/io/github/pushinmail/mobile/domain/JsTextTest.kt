@@ -42,4 +42,25 @@ class JsTextTest {
             assertEquals(sender, normalizeEnvelope(raw) { "id" }.quotedMessage?.sender)
         }
     }
+
+    @Test
+    fun `quoted sender objects use only the normalized names`() {
+        val raw = buildJsonObject {
+            putJsonObject("quotedMessage") {
+                putJsonObject("sender") {
+                    put("handle", "@ann")
+                    put("name", "Ann")
+                    put("email", "ann@example.com")
+                }
+                put("text", "hi")
+            }
+        }
+        assertEquals("@ann", normalizeEnvelope(raw) { "id" }.quotedMessage?.sender)
+    }
+
+    @Test
+    fun `a zero in the last place for an id is kept`() {
+        val raw = buildJsonObject { put("message_id", 0) }
+        assertEquals("0", normalizeEnvelope(raw) { "fallback" }.id)
+    }
 }

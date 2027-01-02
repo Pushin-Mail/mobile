@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.ksp) apply false
     id("pushinmail.offline-robolectric") apply false
@@ -26,6 +27,7 @@ tasks.register("verifyOffline") {
         "checkRepository",
         gradle.includedBuild("build-logic").task(":test"),
         ":core-domain:test",
+        ":core-domain-common:compileCommonMainKotlinMetadata",
         ":app:assembleFossDebug",
         ":app:assembleFossRelease",
         ":app:testFossDebugUnitTest",

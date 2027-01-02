@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "pushin-mail-mobile"
 
-include(":core-domain", ":core-data", ":connectors", ":ai-runtime", ":app")
+include(":core-domain", ":core-domain-common", ":core-data", ":connectors", ":ai-runtime", ":app")

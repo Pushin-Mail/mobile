@@ -70,8 +70,10 @@ class ServerFeed(
         server: PairedServerEntity,
         request: suspend (ServerAccess) -> CompanionResult<T>
     ): CompanionResult<T> {
-        val token = servers.readSecret(server.sourceId, ServerSecret.API_TOKEN)?.revealText()
-        val result = if (token == null) {
+        val token = servers.whilePaired(server) {
+            servers.readSecret(server.sourceId, ServerSecret.API_TOKEN)?.revealText().orEmpty()
+        } ?: return CompanionResult.Failure(CompanionFailure.NOT_REACHED)
+        val result = if (token.isEmpty()) {
             CompanionResult.Failure(CompanionFailure.UNAUTHORIZED)
         } else {
             request(ServerAccess(server.serverUrl, token))

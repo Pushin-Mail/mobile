@@ -14,6 +14,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 const val PAIRING_TOKEN = "pmd_synthetic-pairing-token"
 const val PHONE_TOKEN = "pmd_synthetic-phone-token"
@@ -24,21 +25,28 @@ fun pairingCodeText(host: String = "core.example.com", device: String = TEST_DEV
     """{"v":1,"type":"pairing","serverUrl":"https://$host","deviceId":"$device","apiToken":"$PAIRING_TOKEN","e2eeKey":"$TEST_KEY_BASE64"}"""
 
 class MemoryVault : SecretVault {
-    val saved = mutableMapOf<SecretScope, SecretValue>()
+    val saved: MutableMap<SecretScope, SecretValue> = ConcurrentHashMap()
     var failOnSave: String? = null
+    var beforeUse: () -> Unit = {}
 
     override fun save(scope: SecretScope, value: SecretValue) {
+        beforeUse()
         check(scope.name != failOnSave) { "Synthetic vault failure" }
         saved[scope] = value
     }
 
-    override fun read(scope: SecretScope): SecretRead = saved[scope]?.let(SecretRead::Found) ?: SecretRead.Missing
+    override fun read(scope: SecretScope): SecretRead {
+        beforeUse()
+        return saved[scope]?.let(SecretRead::Found) ?: SecretRead.Missing
+    }
 
     override fun delete(scope: SecretScope) {
+        beforeUse()
         saved.remove(scope)
     }
 
     override fun deleteAccount(accountId: String) {
+        beforeUse()
         saved.keys.removeAll { it.accountId == accountId }
     }
 

@@ -2,12 +2,13 @@ package io.github.pushinmail.checks
 
 import java.io.File
 
-fun findRepositoryProblems(root: File, files: Iterable<File>): List<String> = files.sortedBy { it.path }.flatMap { file ->
-    val path = file.relativeTo(root).invariantSeparatorsPath
-    checkFile(root, path, file)
+fun findRepositoryProblems(root: File, files: Iterable<File>): List<String> = SourceParser().use { parser ->
+    files.sortedBy { it.path }.flatMap { file ->
+        checkFile(root, file.relativeTo(root).invariantSeparatorsPath, file, parser)
+    }
 }
 
-private fun checkFile(root: File, path: String, file: File): List<String> {
+private fun checkFile(root: File, path: String, file: File, parser: SourceParser): List<String> {
     val isMainSource = Regex("\\.(kt|java)$").containsMatchIn(path) && Regex("/src/(?!test|androidTest)[^/]+/").containsMatchIn(path)
     return buildList {
         if (isCommentCheckedFile(path)) {
@@ -19,8 +20,14 @@ private fun checkFile(root: File, path: String, file: File): List<String> {
         if (path.substringAfterLast('.') in setOf("json", "yml", "yaml")) {
             findDataSyntaxError(path, file.readText())?.let(::add)
         }
-        if (isMainSource && path.startsWith("app/")) addAll(findHardcodedComposeText(path, file.readText()))
-        if (isMainSource && path.startsWith("core-domain/")) addAll(findPlatformReferences(path, file.readText()))
+        if (isParsedSource(path)) {
+            val source = parser.parse(path, file.readText())
+            addAll(source.commentLines().map { "$path:$it: source comment" })
+            addAll(source.syntaxErrorLines().map { "$path:$it: the parser cannot read this line" })
+            if (isMainSource && path.startsWith("app/")) {
+                addAll(source.hardcodedTextLines().map { "$path:$it: user-visible text belongs in string resources" })
+            }
+        }
     }
 }
 

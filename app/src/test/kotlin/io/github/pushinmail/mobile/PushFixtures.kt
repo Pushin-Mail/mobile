@@ -13,7 +13,7 @@ import java.util.Base64
 
 const val TEST_TOPIC = "https://ntfy.example.com/upAAAAAAAAAAAA"
 
-private val testKey: ByteArray = Base64.getDecoder().decode(TEST_KEY_BASE64)
+internal val testKey: ByteArray = Base64.getDecoder().decode(TEST_KEY_BASE64)
 
 suspend fun PairedServers.connectForPush(
     host: String = "core.example.com",
