@@ -20,16 +20,18 @@ Native Android/iOS builds, signing, OS background schedulers, notification chann
 | `:ai-runtime` | Stage 1 low-RAM classifier port and Stage 2 LLM port (BYO Cloud, LAN Ollama, opt-in local LLM plugin) | See [03_local-ai-cascade.md](./03_local-ai-cascade.md) |
 | `:app` | Jetpack Compose (Material 3), Foreground Service, `WorkManager`, `NotificationManager`, smart app handoff, FOSS CameraX + ZXing QR scanner | Thin UI delegating rules and state to lower modules |
 
+**Build identity.** The application ID is `io.github.pushinmail.mobile`, a namespace the project controls through its GitHub organization. `gms` adds `.gms` and debug builds add `.debug`, so they never open the release app's database. `minSdk` 26 is the first release with notification channels, so alert delivery needs no second code path. Only `:app` has flavors: the library modules are shared, and the build rejects Google Play Services, Firebase, ML Kit, and Play Core on every non-`gms` classpath.
+
 **Flavor strategy.** Default `foss` flavor uses 100% FOSS dependencies (zero Google Play Services / ML Kit) for F-Droid main-repo reproducibility and GitHub Releases. Vendor hooks (`Stage2LlmProvider`, `PushTransport`) stay behind Kotlin interfaces so an optional `gms` flavor (for example, Android AICore / Gemini Nano on supported flagships) plugs in without breaking `foss`.
 
 ## Official-API scope
 
 Built-in integrations stay strictly on official APIs, standard protocols, and flat developer cost (BYO credentials/models or user-hosted `@pushin-mail/core`).
 
-- **v1 standalone connectors (strictly read-only):**
+- **v1 standalone connectors.** Request read-only scopes wherever the provider offers them; Gmail and Outlook always stay read-only. Where a provider offers only full access, accept it and say so at sign-in. Whatever the granted scope, the app never changes or deletes mail:
   - **Gmail / Google Workspace:** REST API `gmail.readonly` only (never IMAP `XOAUTH2`, which requires full read/write `https://mail.google.com/`). Built-in mobile Google OAuth enforces **local-only triage** (deterministic rules + Stage 1 local filter + on-device LLM / LAN Ollama) to preserve Google's pure on-device CASA exemption. Users who want Cloud AI on Gmail connect via **Gmail App Password (`IMAP/IDLE`)** or a **BYO Google Cloud Client ID** (Testing mode expires refresh tokens every 7 days — show that warning upfront).
   - **Outlook / Hotmail / Live / Microsoft 365:** Microsoft Graph `Mail.Read` + `offline_access` via public-client AppAuth PKCE (never IMAP `XOAUTH2`).
-  - **Fastmail & generic JMAP:** Zero-registration native JMAP OAuth PKCE (private-use/loopback redirect URI) or read-only JMAP API token, plus `.well-known/jmap` discovery for Stalwart/Cyrus.
+  - **Fastmail & generic JMAP:** Zero-registration native JMAP OAuth PKCE (private-use/loopback redirect URI), which grants full mail access because Fastmail has no read-only OAuth scope (`readOnly: false` in the catalog, disclosed at sign-in), or a read-only JMAP API token, plus `.well-known/jmap` discovery for Stalwart/Cyrus.
   - **Zoho Mail:** Multi-region OAuth PKCE (`.com`, `.eu`, `.in`, `.com.au`, `.jp`, `.ca`) using read-only REST (`ZohoMail.messages.READ`, `ZohoMail.accounts.READ`, `ZohoMail.folders.READ`, polling only) or Zoho App Password (`IMAP/IDLE`).
   - **Apple iCloud Mail, Yahoo Mail, AOL Mail, & generic IMAP:** Guided App-Specific Password + `IMAP/IDLE` (`EXAMINE` + `BODY.PEEK[]`) — Apple offers no third-party IMAP OAuth, and Yahoo restricts third-party mail OAuth scopes to vetted partners. Yandex, Mail.ru, GMX, Web.de, Migadu, Mailbox.org, Posteo, and Purelymail ship as curated presets inside `conformance/email-providers.json`.
   - **Chat:** `Matrix (/sync)`. `Telegram MTProto` works via companion mode in v1 and lands standalone post-v1.

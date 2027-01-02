@@ -19,8 +19,8 @@ When a change spans multiple tiers, the highest touched tier governs the entire 
 | Tier | Paths | Requirement |
 |------|-------|-------------|
 | **Tier 0 (Low)** | `README.md`, `CONTRIBUTING.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`, test-only additions | **Green** automated checks + clean-context factual/link check |
-| **Tier 1 (Medium)** | Non-Tier-2 application source and utility scripts (once scaffolded) | **Green** automated checks + **clean-context review** + **evidence packet** + 1 human reviewer |
-| **Tier 2 (High)** | `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `opencode.json`, `.gitignore`, `.github/workflows/**`, `.github/CODEOWNERS`, `.github/SECURITY.md`; plus (once scaffolded) build/dependency/lockfile configs, signing configs, OS permission manifests (`AndroidManifest.xml`, `Info.plist`, entitlements), auth/OAuth, secret storage, and inbound/network trust boundaries | **Green** automated checks + **clean-context review** + **evidence packet** + mandatory `@HaHaBlah` approval + explicit rollback plan |
+| **Tier 1 (Medium)** | Non-Tier-2 application source and utility scripts | **Green** automated checks + **clean-context review** + **evidence packet** + 1 human reviewer |
+| **Tier 2 (High)** | `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `opencode.json`, `.gitignore`, `.github/workflows/**`, `.github/CODEOWNERS`, `.github/SECURITY.md`; `.gitattributes`, `conformance/**`, `build-logic/**`, build/dependency/lockfile configs, signing configs, OS permission manifests (`AndroidManifest.xml`, `Info.plist`, entitlements), auth/OAuth, secret storage, and inbound/network trust boundaries | **Green** automated checks + **clean-context review** + **evidence packet** + mandatory `@HaHaBlah` approval + explicit rollback plan |
 
 ## Invariants
 
@@ -33,7 +33,7 @@ When a change spans multiple tiers, the highest touched tier governs the entire 
 
 ## CI-Owned Checks
 
-- Once the app toolchain and CI workflow are initialized, leave formatting, unused bindings, comment checks, and static/type checks to automated checks (until then, reviewers flag source comments manually).
+- Leave unused bindings, comments, hardcoded Compose text, Markdown links, and static/type checks to `./gradlew verifyOffline`.
 - Suggest clearer names or smaller functions instead of source comments (record non-obvious OS/API traps in `docs/internals/` linked to source).
 
 ## Output Contract

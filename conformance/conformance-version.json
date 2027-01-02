@@ -1,16 +1,14 @@
 {
   "schemaVersion": "1.0",
-  "status": "unmerged-local-pin",
   "coreRepo": "Pushin-Mail/core",
-  "coreBranch": "t3/plan-mobile-app-behavior",
-  "coreBaseCommit": "db316e0d424ead6d88888b2cdd8b822130f32b66",
+  "coreCommit": "4989d0ed8818c3fdf38360624173c293461f0bf2",
   "files": {
-    "manifest.json": "0b074e172874358820cfa106f45579d4a2fe5d8fe36755754646683dca53c237",
-    "rules.json": "ce1611c12f12a53573da33be933127474cb86bc1351f1070440a097e19a37cb9",
-    "conversation-buffer.json": "6f9fedee5f28165c5d13595927094f2db52cb29d368d3a96e6d4a0e1c2ba277b",
-    "prompt-profile.json": "732fefb22a2f7ac8cd1f6d48a769554f7e49bc081dfe7ccd6bd682eac17d8a18",
-    "notification-format.json": "6fd4b9d85c5669a82d6217b215bca1d6464712f665cda99801cacdf20d4a38ee",
-    "mobile-e2ee.json": "d08fa6e6e1c4beb9123b6d3211bcf3a34de040577c6bae295069ffc3c07091a2",
-    "email-providers.json": "db857f9a8f5305ad4ff60b547c7f02a8c45fa7f365353fe896ab7c29258c7da7"
+    "manifest.json": "e4293efc23b4f106f498b7ba47d180a6823f286558a87966f50ea9dd9c4dd099",
+    "rules.json": "e722f6731eaf7bd90aeb3c55ee3b74fd3f5a38efafe220241e2db84188be080d",
+    "conversation-buffer.json": "f6afb5e538c0171809cde901cb38bf40de2d7c1f9b1ad108c1edede93d0b8739",
+    "prompt-profile.json": "210a03bb2b6d226ce4689056436bed140138705f1b5d164322e294a4e002e370",
+    "notification-format.json": "5f06b42d40c2688352a9e983a4f0f1d425d0cbbe546c102de04f630346428690",
+    "mobile-e2ee.json": "6375fa9f48bdb0b09defea74e1c80949e19babbc66bca514b3a82bede3be05a7",
+    "email-providers.json": "c2ceaecf7ce599f8742c155caefe128a0fd5e7954d0f4bacf38a5c9f1c473a22"
   }
 }

@@ -4,11 +4,20 @@ Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/co
 
 ## Status
 
-Architecture, governance, security policies, and SHA-pinned `@pushin-mail/core` conformance fixtures (`conformance/`) are in place. Next up: scaffolding the 5-module Kotlin + Jetpack Compose Gradle project (`foss` default flavor for GitHub Releases and F-Droid) and running the Track 1 local AI benchmark spike.
+Early development, with no usable release yet. The five-module Gradle project builds, and CI runs every offline check on `foss` and compiles `gms`. The app itself is still a placeholder screen.
+
+## Build
+
+You need JDK 21 or newer and the Android SDK (`ANDROID_HOME` or `local.properties`).
+
+```sh
+./gradlew :app:assembleFossDebug
+./gradlew verifyOffline
+```
 
 ## Scope & Principles
 
-- **Android-first, KMP-ready dual-mode hub:** Runs standalone on-device accounts and paired self-hosted `@pushin-mail/core` servers inside one read-only Alert Hub using BYO credentials/models and flat developer cost.
+- **Android-first, KMP-ready dual-mode hub:** Runs standalone on-device accounts and paired self-hosted `@pushin-mail/core` servers inside one Alert Hub that never changes or deletes mail, using BYO credentials/models and flat developer cost.
 - **F-Droid-clean `foss` default:** Zero Google Play Services or ML Kit in `foss`; real-time delivery via an on-demand standalone Foreground Service (with a clean-status-bar periodic mode) and companion UnifiedPush (with a built-in E2EE ntfy-compatible WebSocket fallback).
 - **Official APIs only:** Uses official APIs and standard protocols — no ToS-breaking bridges, user-token self-bots, or OS notification scraping (including Android `NotificationListenerService`).
 - **Deterministic first, AI second:** Pre-rules, quiet hours, persistent SQLCipher chat burst buffering, and a low-RAM Stage 1 local filter gate LLM calls, delivering grouped alerts on stable semantic channels.
@@ -22,3 +31,7 @@ Architecture, governance, security policies, and SHA-pinned `@pushin-mail/core` 
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — PR workflow, evidence packets, and standards.
 - [REVIEW.md](./REVIEW.md) — risk tiers, invariants, and clean-context review policy.
 - [SECURITY.md](./.github/SECURITY.md) — private vulnerability reporting and mobile security boundaries.
+
+## License
+
+[Apache-2.0](./LICENSE)

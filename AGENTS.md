@@ -2,7 +2,17 @@
 
 Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/core) that filters official-API email and chat messages with deterministic rules and selectable local or cloud AI models, then delivers grouped native alerts.
 
-Architecture is settled for an Android-first, 5-module Kotlin + Jetpack Compose Gradle app (`foss` default flavor) with pinned `conformance/` fixtures from `@pushin-mail/core`. The scaffold PR adds Gradle build files, `.github/workflows/ci.yml`, automated zero-comment enforcement, `Where code lives`, and Tier 2 manifest/build paths.
+Android-first, 5-module Kotlin + Jetpack Compose Gradle app (`foss` default flavor) with pinned `conformance/` fixtures from `@pushin-mail/core`.
+
+## Where code lives
+
+- `core-domain/` — pure Kotlin triage rules and ports; its tests load `conformance/`
+- `core-data/` — encrypted storage and secrets
+- `connectors/` — mail, chat, and push transports
+- `ai-runtime/` — Stage 1 and Stage 2 model ports
+- `app/` — UI, notifications, and OS entry points; vendor code only in `src/gms`
+- `build-logic/` — the repository checks that CI enforces
+- `gradle/libs.versions.toml` and `*.lockfile` — versions; refresh locks with `./gradlew verifyOffline --write-locks`
 
 ## Core conventions
 
@@ -19,7 +29,7 @@ Architecture is settled for an Android-first, 5-module Kotlin + Jetpack Compose 
 
 ## Verifying
 
-1. Run local checks (lint, static/type checks, and **offline** tests once scaffolded; Markdown relative links/anchors and JSON/YAML syntax for docs/governance changes). *Done when every applicable check exits `0` (**green**).*
+1. Run `./gradlew verifyOffline` (`./gradlew checkRepository` is enough for docs-only changes). *Done when it exits `0` (**green**).*
 2. Answer the [author self-check](docs/internals/02_testing-and-review.md#author-self-check) against the full diff, and again after every later fix, including fixes for review findings. *Done when each question is answered with a test, a code line, or "not touched".*
 3. Run an independent **clean-context review** against [REVIEW.md](REVIEW.md) and resolve every `issue (blocking)` (re-run step 1 after any edits). *Done when zero blocking issues remain and the **risk tier** is confirmed (Tier 2 also carries an explicit rollback plan and flags `@HaHaBlah`).*
 4. Deliver an **evidence packet** citing exact check counts, tests added/updated, **risk tier**, and docs updated. *Done when every claim cites verified output from this session.*
