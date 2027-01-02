@@ -55,8 +55,10 @@ class FakeCoreServer {
     var claimReply = """{"deviceId":"$TEST_DEVICE_ID","status":"claimed","apiToken":"$PHONE_TOKEN"}"""
     var pageSize = 50
 
-    fun client() = CompanionClient(
-        HttpClient(MockEngine { request ->
+    fun client() = CompanionClient(http())
+
+    fun http() = HttpClient(
+        MockEngine { request ->
             requests += request
             beforeReply(request)
             val status = queuedStatuses.removeFirstOrNull() ?: 200
@@ -66,8 +68,8 @@ class FakeCoreServer {
                 val body = route(request)
                 respond(body ?: """{"error":"Alert not found"}""", if (body == null) HttpStatusCode.NotFound else HttpStatusCode.OK)
             }
-        }) { configureCompanionHttp() }
-    )
+        }
+    ) { configureCompanionHttp() }
 
     suspend fun lastBody(): String = requests.last().body.toByteArray().decodeToString()
 

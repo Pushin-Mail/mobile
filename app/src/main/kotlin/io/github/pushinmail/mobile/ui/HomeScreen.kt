@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.pushinmail.mobile.R
 import io.github.pushinmail.mobile.data.storage.AlertEntity
+import io.github.pushinmail.mobile.data.storage.isPlaceholder
+import io.github.pushinmail.mobile.push.PushApp
 import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.testAlertsLabel
 
@@ -39,6 +41,9 @@ data class HomeUiState(
     val opened: AlertEntity?,
     val sourceLabels: Map<String, String>,
     val servers: List<ServerCardState>,
+    val pushApps: List<PushApp>,
+    val selectedPushApp: String?,
+    val batteryRestricted: Boolean,
     val notificationsBlocked: Boolean,
     val showKeystoreWarning: Boolean,
     val lockEnabled: Boolean,
@@ -58,12 +63,18 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
         if (state.showKeystoreWarning) {
             item { NoticeCard(keystoreNotice, "home_keystore", actions.dismissKeystoreWarning) }
         }
+        if (state.batteryRestricted) {
+            item { NoticeCard(batteryNotice, "home_battery", actions.allowBackground) }
+        }
         state.opened?.let { alert -> item { AlertCard(alert, state.sourceLabels[alert.sourceId], actions, opened = true) } }
         items(state.servers, key = { "server:${it.sourceId}" }) { ServerCard(it, actions) }
         item {
             OutlinedButton(actions.connectServer, Modifier.fillMaxWidth().testTag("home_connect_server")) {
                 Text(stringResource(R.string.home_connect_server))
             }
+        }
+        if (state.servers.isNotEmpty() && state.pushApps.isNotEmpty()) {
+            item { PushAppPicker(state.pushApps, state.selectedPushApp, actions.choosePushApp) }
         }
         item { LockToggle(state.lockEnabled, state.canLock, actions.setLock) }
         actions.sendTestAlerts?.let { send ->
@@ -105,7 +116,11 @@ private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeAct
                 style = MaterialTheme.typography.labelMedium
             )
             Text(
-                text = alert.summary.ifBlank { alert.bodyText ?: alert.preview },
+                text = if (alert.isPlaceholder) {
+                    stringResource(R.string.alert_waiting)
+                } else {
+                    alert.summary.ifBlank { alert.bodyText ?: alert.preview }
+                },
                 maxLines = if (opened) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -145,6 +160,8 @@ private val blockedNotice =
     Notice(R.string.home_blocked_title, R.string.home_blocked_text, R.string.home_blocked_action)
 private val keystoreNotice =
     Notice(R.string.home_keystore_title, R.string.home_keystore_text, R.string.home_keystore_action)
+private val batteryNotice =
+    Notice(R.string.home_battery_title, R.string.home_battery_text, R.string.home_battery_action)
 private val lostNotice = Notice(R.string.storage_lost_title, R.string.storage_lost_text, R.string.storage_lost_action)
 private val failedNotice =
     Notice(R.string.storage_failed_title, R.string.storage_failed_text, R.string.storage_failed_action)

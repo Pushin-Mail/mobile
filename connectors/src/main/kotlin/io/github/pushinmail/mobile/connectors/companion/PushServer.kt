@@ -30,3 +30,5 @@ class PushServer private constructor(val origin: String, private val auth: Strin
         private val authPattern = Regex("[A-Za-z0-9_-]{1,512}")
     }
 }
+
+fun isHttpsAddress(url: String): Boolean = parseUri(url)?.let(::httpsOrigin) != null

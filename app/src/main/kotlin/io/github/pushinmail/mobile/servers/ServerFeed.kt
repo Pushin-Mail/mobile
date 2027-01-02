@@ -43,17 +43,27 @@ class ServerFeed(
             if (cursor == null || result.value.reaches(reached)) break
         }
         save(server, collected)
+        collected.filter { it.suppressedReason == null }.forEach { delivery.fillPlaceholder(it.toListRecord(sourceId, now())) }
         delivery.deliverPending()
         return FeedResult.UPDATED
     }
 
     suspend fun loadFullText(alert: AlertEntity) {
         if (alert.bodyText != null) return
-        val server = servers.find(alert.sourceId)?.takeIf { it.status == ServerStatus.CONNECTED } ?: return
-        val result = call(server) { companion.getAlert(it, alert.alertId) }
-        if (result is CompanionResult.Success) {
-            alerts.saveFullBody(alert, result.value.alert.body, SettingsRepository(database).load().triage.maxBodyLength)
-        }
+        fetch(alert.sourceId, alert.alertId)
+    }
+
+    suspend fun fetch(sourceId: String, alertId: String): CompanionResult<ServerAlert>? {
+        val server = servers.find(sourceId)?.takeIf { it.status == ServerStatus.CONNECTED } ?: return null
+        val result = call(server) { companion.getAlert(it, alertId) }
+        if (result is CompanionResult.Success) saveFullText(sourceId, alertId, result.value)
+        return result
+    }
+
+    private suspend fun saveFullText(sourceId: String, alertId: String, reply: ServerAlert) {
+        if (delivery.fillPlaceholder(reply.alert.toRecord(sourceId, now()))) return
+        val saved = alerts.find(sourceId, alertId) ?: return
+        alerts.saveFullBody(saved, reply.alert.body, SettingsRepository(database).load().triage.maxBodyLength)
     }
 
     suspend fun <T> call(

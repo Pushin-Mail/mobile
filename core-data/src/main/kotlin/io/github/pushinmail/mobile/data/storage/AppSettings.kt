@@ -16,13 +16,15 @@ data class AppSettings(
     val priorityMapping: PriorityMapping = PriorityMapping(),
     val retentionDays: Int = DEFAULT_RETENTION_DAYS,
     val uiLockEnabled: Boolean = false,
-    val softwareKeystoreWarningSeen: Boolean = false
+    val softwareKeystoreWarningSeen: Boolean = false,
+    val pushDistributor: String? = null
 ) {
     init {
         require(retentionDays in 1..MAX_RETENTION_DAYS) { "Retention must be between 1 and $MAX_RETENTION_DAYS days" }
     }
 
     companion object {
+        const val BUILT_IN_PUSH = ""
         const val DEFAULT_RETENTION_DAYS = 30
         const val MAX_RETENTION_DAYS = 365
     }

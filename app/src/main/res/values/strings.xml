@@ -13,6 +13,8 @@
 
     <string name="sync_notification_title">Checking for messages</string>
     <string name="alert_untitled">New message</string>
+    <string name="alert_not_loaded">Open Pushin Mail to read it.</string>
+    <string name="alert_waiting">This message hasn\'t been downloaded from your server yet.</string>
     <string name="alert_hidden_title">New alert</string>
     <plurals name="alert_group_title">
         <item quantity="one">%1$d alert</item>
@@ -75,6 +77,18 @@
     <string name="server_remove">Remove</string>
     <string name="server_remove_title">Remove %1$s?</string>
     <string name="server_remove_text">This deletes its key and saved alerts from this phone. The phone can\'t remove itself from the server, so remove it there too. Until you do, the server keeps sending encrypted alerts.</string>
+
+    <string name="push_through_app">New alerts arrive through your push app.</string>
+    <string name="push_connected">New alerts arrive right away.</string>
+    <string name="push_connecting">Connecting for new alerts…</string>
+    <string name="push_app_title">How alerts arrive</string>
+    <string name="push_app_text">A push app shares one connection between apps, so Pushin Mail doesn\'t need its own.</string>
+    <string name="push_app_built_in">Pushin Mail\'s own connection</string>
+    <string name="push_blocked_title">New alerts are paused</string>
+    <string name="push_blocked_text">Android stopped the connection to your server. Open Pushin Mail to start it again.</string>
+    <string name="home_battery_title">Alerts may arrive late</string>
+    <string name="home_battery_text">Android limits Pushin Mail while the phone is asleep. In the battery list, find Pushin Mail and choose not to optimize it.</string>
+    <string name="home_battery_action">Open battery settings</string>
 
     <string name="storage_lost_title">Saved data can\'t be read</string>
     <string name="storage_lost_text">The key that protects it is gone from this phone. You can erase the saved data and connect your accounts again. Your mail isn\'t affected.</string>

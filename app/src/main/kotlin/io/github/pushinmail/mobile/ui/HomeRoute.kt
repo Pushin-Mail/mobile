@@ -25,6 +25,7 @@ import io.github.pushinmail.mobile.data.storage.AlertEntity
 import io.github.pushinmail.mobile.data.storage.AlertRepository
 import io.github.pushinmail.mobile.data.storage.AppSettings
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
+import io.github.pushinmail.mobile.data.storage.ServerStatus
 import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.notifications.AlertKey
 
@@ -39,6 +40,8 @@ class HomeActions(
     val connectServer: () -> Unit,
     val refreshServer: (String) -> Unit,
     val removeServer: (String) -> Unit,
+    val choosePushApp: (String) -> Unit,
+    val allowBackground: () -> Unit,
     val openAlert: (AlertKey) -> Unit,
     val sendTestAlerts: (() -> Unit)?
 )
@@ -107,13 +110,26 @@ private fun UnlockedHome(
     val serversFlow = remember(database) { container.servers(database).observeAll() }
     val servers by serversFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val feedResults by container.feedResults.collectAsStateWithLifecycle()
+    val socketServers by container.push.listener.connected.collectAsStateWithLifecycle()
+    val distributedServers by container.push.servedByDistributor.collectAsStateWithLifecycle()
     val labels = sources.associate { it.id to it.label }
     HomeScreen(
         state = HomeUiState(
             alerts = alerts,
             opened = opened,
             sourceLabels = labels,
-            servers = servers.map { serverCardState(it, labels[it.sourceId].orEmpty(), feedResults[it.sourceId]) },
+            servers = servers.map {
+                val push = when (it.sourceId) {
+                    in distributedServers -> PushState.PUSH_APP
+                    in socketServers -> PushState.CONNECTED
+                    else -> PushState.CONNECTING
+                }
+                serverCardState(it, labels[it.sourceId].orEmpty(), feedResults[it.sourceId], push)
+            },
+            pushApps = screen.pushApps,
+            selectedPushApp = settings.pushDistributor,
+            batteryRestricted = screen.batteryRestricted &&
+                servers.any { it.status == ServerStatus.CONNECTED && it.sourceId !in distributedServers },
             notificationsBlocked = screen.notificationsBlocked,
             showKeystoreWarning = softwareKeystore && !settings.softwareKeystoreWarningSeen,
             lockEnabled = settings.uiLockEnabled,

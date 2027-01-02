@@ -17,9 +17,11 @@ import io.github.pushinmail.mobile.data.secrets.describeSafely
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.Retention
+import io.github.pushinmail.mobile.data.storage.SourceRepository
 import io.github.pushinmail.mobile.data.storage.openEncryptedDatabase
 import io.github.pushinmail.mobile.notifications.AlertDelivery
 import io.github.pushinmail.mobile.notifications.AlertNotifier
+import io.github.pushinmail.mobile.push.PushSystem
 import io.github.pushinmail.mobile.servers.FeedResult
 import io.github.pushinmail.mobile.servers.ServerFeed
 import io.github.pushinmail.mobile.servers.ServerPairing
@@ -63,7 +65,7 @@ class AppContainer(
             CoroutineExceptionHandler { _, error -> Log.e(LOG_TAG, "Background work failed: ${describeSafely(error)}") }
     )
     val notifier = AlertNotifier(context)
-    private val companion by lazy { CompanionClient(newHttpClient()) }
+    internal val companion by lazy { CompanionClient(newHttpClient()) }
     private val pairingCalls = Mutex()
     private val opening = Mutex()
     private val state = MutableStateFlow<StorageState>(StorageState.Opening)
@@ -93,6 +95,8 @@ class AppContainer(
 
     fun servers(database: PushinMailDatabase) = PairedServers(database, vault, now)
 
+    fun sources(database: PushinMailDatabase) = SourceRepository(database, vault)
+
     fun pairing(database: PushinMailDatabase) = ServerPairing(servers(database), companion, pairingCalls)
 
     fun serverFeed(database: PushinMailDatabase) =
@@ -116,8 +120,11 @@ class AppContainer(
         servers(database).all().forEach { refreshServer(it.sourceId) }
     }
 
+    val push by lazy { PushSystem(context, this) }
+
     suspend fun unpair(sourceId: String) {
         val database = open() ?: return
+        push.forget(sourceId)
         AlertDelivery.withoutNotifying {
             servers(database).remove(sourceId)
             notifier.dismissSource(sourceId)

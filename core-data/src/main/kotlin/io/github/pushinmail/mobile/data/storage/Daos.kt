@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -90,6 +91,9 @@ interface AlertDao {
             "WHERE source_id = :sourceId AND alert_id = :alertId AND suppression_code IS NULL AND body_text IS NULL"
     )
     suspend fun saveBody(sourceId: String, alertId: String, bodyText: String, preview: String): Int
+
+    @Update
+    suspend fun update(alert: AlertEntity)
 
     @Query("DELETE FROM alerts WHERE received_at < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long): Int

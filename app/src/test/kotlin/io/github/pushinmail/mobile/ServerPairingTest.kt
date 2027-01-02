@@ -119,7 +119,7 @@ class ServerPairingTest {
 
     @Test
     fun `a storage failure at any write is reported and logs no secret`() = runTest {
-        ServerSecret.entries.forEach { name ->
+        (ServerSecret.entries - ServerSecret.DISTRIBUTOR_ENDPOINT).forEach { name ->
             vault.failOnSave = name.code
             assertEquals(name.code, PairingOutcome.Failed(PairingFailure.NOT_SAVED), pair())
             assertNothingSaved()
