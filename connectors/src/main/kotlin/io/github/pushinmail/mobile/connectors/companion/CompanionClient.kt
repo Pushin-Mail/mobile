@@ -45,14 +45,18 @@ fun HttpClientConfig<*>.configureCompanionHttp() {
 }
 
 class CompanionClient(private val http: HttpClient) {
-    suspend fun claimPairing(code: PairingCode, pushEndpoint: String, deviceName: String): CompanionResult<String> =
+    suspend fun claimPairing(code: PairingCode, topicUrl: String, deviceName: String): CompanionResult<String> =
         request(ServerAccess(code.serverUrl, code.apiToken), HttpMethod.Post, listOf("mobile", "pair"), {
-            setBody(SingleUseJson(endpointBody(pushEndpoint, deviceName)))
+            setBody(SingleUseJson(endpointBody(topicUrl, PushConnection.BUILT_IN, deviceName)))
         }) { reply -> reply.string("apiToken")?.takeIf(tokenPattern::matches) }
 
-    suspend fun replacePushEndpoint(access: ServerAccess, pushEndpoint: String): CompanionResult<Unit> =
+    suspend fun replacePushEndpoint(
+        access: ServerAccess,
+        pushEndpoint: String,
+        connection: PushConnection
+    ): CompanionResult<Unit> =
         request(access, HttpMethod.Post, listOf("mobile", "pair"), {
-            setBody(SingleUseJson(endpointBody(pushEndpoint, deviceName = null)))
+            setBody(SingleUseJson(endpointBody(pushEndpoint, connection, deviceName = null)))
         }) { reply -> Unit.takeIf { reply.string("status") == "claimed" } }
 
     suspend fun listAlerts(access: ServerAccess, cursor: String?): CompanionResult<AlertPage> =
@@ -105,8 +109,9 @@ class CompanionClient(private val http: HttpClient) {
     }
 }
 
-private fun endpointBody(pushEndpoint: String, deviceName: String?): ByteArray = buildJsonObject {
+private fun endpointBody(pushEndpoint: String, connection: PushConnection, deviceName: String?): ByteArray = buildJsonObject {
     put("pushEndpoint", pushEndpoint)
+    put("connectionType", connection.code)
     deviceName?.let { put("name", it) }
 }.toString().encodeToByteArray()
 

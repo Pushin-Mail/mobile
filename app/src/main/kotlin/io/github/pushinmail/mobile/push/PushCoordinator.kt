@@ -57,7 +57,7 @@ class PushCoordinator(
         when {
             server?.status != ServerStatus.CONNECTED -> distributor.drop(sourceId)
             !isHttpsAddress(endpoint) -> Log.w(LOG_TAG, "The push app's address does not use HTTPS")
-            parts.servers.savePushAddress(server, ServerSecret.DISTRIBUTOR_ENDPOINT, endpoint) -> apply(parts)
+            parts.servers.savePushState(server, ServerSecret.DISTRIBUTOR_ENDPOINT, endpoint) -> apply(parts)
         }
     }
 
