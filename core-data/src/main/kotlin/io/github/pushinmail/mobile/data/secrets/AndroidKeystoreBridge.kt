@@ -51,6 +51,10 @@ class AndroidKeystoreBridge : KeystoreBridge {
         if (Build.VERSION.SDK_INT >= 31) protectionFromLevel(info.securityLevel) else protectionFromLegacyFlag(info)
     }
 
+    override fun deleteKey(spec: BackgroundKeySpec) = translatingFailures {
+        KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(spec.alias)
+    }
+
     private fun protectionFromLevel(level: Int): KeyProtection = when (level) {
         KeyProperties.SECURITY_LEVEL_STRONGBOX,
         KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,

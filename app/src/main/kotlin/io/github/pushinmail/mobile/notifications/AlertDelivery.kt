@@ -11,6 +11,7 @@ import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.domain.PriorityMapper
 import io.github.pushinmail.mobile.domain.PrioritySignal
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface DeliveryResult {
     data object Notified : DeliveryResult
@@ -32,8 +33,8 @@ class AlertDelivery(
     suspend fun deliver(record: AlertRecord): DeliveryResult {
         val mutedBy = feedback.suppressionFor(record)
         if (mutedBy != null) {
-            alerts.recordSuppressed(record, mutedBy)
-            return DeliveryResult.Suppressed(mutedBy)
+            val isNew = alerts.recordSuppressed(record, mutedBy)
+            return if (isNew) DeliveryResult.Suppressed(mutedBy) else DeliveryResult.AlreadyHandled
         }
         alerts.recordDelivered(record, settings.load().triage.maxBodyLength)
         val stored = alerts.find(record.sourceId, record.alertId)
@@ -55,6 +56,8 @@ class AlertDelivery(
         )
         val result = try {
             poster.post(alert, channel)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             Log.e(LOG_TAG, "Could not show an alert: ${describeSafely(error)}")
             return DeliveryResult.Failed(error)

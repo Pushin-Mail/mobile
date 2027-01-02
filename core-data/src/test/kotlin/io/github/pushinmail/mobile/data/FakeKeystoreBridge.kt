@@ -16,6 +16,7 @@ class FakeKeystoreBridge : KeystoreBridge {
     private val keys = mutableMapOf<String, ByteArray>()
     val usedSpecs = mutableListOf<BackgroundKeySpec>()
     var failure: SecretFailure? = null
+    var keysAreInvalidated = false
 
     fun loseKeys() = keys.clear()
 
@@ -38,8 +39,14 @@ class FakeKeystoreBridge : KeystoreBridge {
 
     override fun protectionOf(spec: BackgroundKeySpec): KeyProtection = KeyProtection.SOFTWARE
 
+    override fun deleteKey(spec: BackgroundKeySpec) {
+        keys.remove(spec.alias)
+        keysAreInvalidated = false
+    }
+
     private fun record(spec: BackgroundKeySpec) {
         usedSpecs += spec
+        if (keysAreInvalidated) throw SecretVaultException(SecretFailure.KEY_INVALIDATED)
         failure?.let { throw SecretVaultException(it) }
     }
 

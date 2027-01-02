@@ -27,6 +27,7 @@ import io.github.pushinmail.mobile.domain.MessageSource
 import io.github.pushinmail.mobile.domain.SenderIdentity
 import io.github.pushinmail.mobile.domain.evaluatePreRules
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -273,6 +274,27 @@ class StorageTest {
         assertEquals("device_sender_muted", feedback.suppressionFor(record.copy(conversationId = "thread-2")))
         assertNull(feedback.suppressionFor(record.copy(sourceId = "phone")))
         assertEquals(emptyList<String>(), SettingsRepository(database).load().triage.rules.neverUrgentSenders)
+    }
+
+    @Test
+    fun `mutes saved in one language still match in another`() = runTest {
+        val original = Locale.getDefault()
+        val record = alert("a", account = "server").copy(
+            sender = SenderIdentity(address = "INFO@EXAMPLE.COM"),
+            conversationId = "THREAD-ID"
+        )
+        AlertRepository(database).recordDelivered(record, 4000)
+        val stored = checkNotNull(AlertRepository(database).find("server", "a"))
+        val feedback = AlertFeedback(database) { now }
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            feedback.markSenderNotUrgent(stored)
+            feedback.muteThread(stored)
+        } finally {
+            Locale.setDefault(original)
+        }
+        assertEquals("device_sender_muted", feedback.suppressionFor(record))
+        assertEquals("device_thread_muted", feedback.suppressionFor(record.copy(sender = SenderIdentity(id = "other"))))
     }
 
     @Test

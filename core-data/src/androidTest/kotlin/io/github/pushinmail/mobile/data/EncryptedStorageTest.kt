@@ -93,7 +93,8 @@ class EncryptedStorageTest {
         assertEquals(SecretFailure.UNREADABLE, failureOf { bridge.decrypt(spec, sealed, "other".encodeToByteArray()) })
         val damaged = SealedBytes(sealed.iv, sealed.ciphertext.copyOf().also { it[0] = (it[0] + 1).toByte() })
         assertEquals(SecretFailure.UNREADABLE, failureOf { bridge.decrypt(spec, damaged, aad) })
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(spec.alias)
+        bridge.deleteKey(spec)
+        bridge.deleteKey(spec)
         assertEquals(SecretFailure.KEY_MISSING, failureOf { bridge.decrypt(spec, sealed, aad) })
     }
 }

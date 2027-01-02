@@ -24,6 +24,9 @@ class RedactionTest {
             "A1 AUTHENTICATE XOAUTH2 $secret",
             "client_secret=$secret",
             "password: $secret",
+            "password='$secret'",
+            "token=\"$secret\"",
+            "secret = 'with \\' quote $secret'",
             "Zoho-oauthtoken $secret",
             "invalid key sk-$secret"
         ).forEach { text -> assertFalse(text, redactSecrets(text).contains(secret)) }

@@ -36,7 +36,10 @@ class MainActivity : AppCompatActivity() {
     private val container by lazy { (application as PushinMailApplication).container }
     private val screen: MainScreenState by viewModels()
     private val permissionRequest = registerForActivityResult(RequestPermission()) { granted ->
-        if (granted) refreshNotifications() else openNotificationSettings()
+        when {
+            granted -> refreshNotifications()
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> openNotificationSettings()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

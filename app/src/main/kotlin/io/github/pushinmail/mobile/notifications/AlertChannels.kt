@@ -34,6 +34,7 @@ fun backgroundSyncNotification(context: Context): Notification {
         .setBadgeIconType(NotificationCompat.BADGE_ICON_NONE)
         .setShowWhen(false)
         .setSilent(true)
+        .setOnlyAlertOnce(true)
         .build()
 }
 

@@ -24,7 +24,10 @@ class KeystoreSecretVault(
 
     override fun deleteAccount(accountId: String) = blobs.deleteAccount(accountId)
 
-    override fun deleteEverything() = blobs.deleteEverything()
+    override fun deleteEverything() {
+        blobs.deleteEverything()
+        BackgroundKeys.all.forEach(keystore::deleteKey)
+    }
 
     private fun associatedData(scope: SecretScope): ByteArray =
         "v1:${scope.accountId.length}:${scope.accountId}:${scope.name}".encodeToByteArray()

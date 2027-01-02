@@ -16,6 +16,8 @@ interface KeystoreBridge {
     fun decrypt(spec: BackgroundKeySpec, sealed: SealedBytes, associatedData: ByteArray): ByteArray
 
     fun protectionOf(spec: BackgroundKeySpec): KeyProtection
+
+    fun deleteKey(spec: BackgroundKeySpec)
 }
 
 object BackgroundKeys {

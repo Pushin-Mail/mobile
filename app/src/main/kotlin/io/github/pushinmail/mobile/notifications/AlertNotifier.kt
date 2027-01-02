@@ -31,9 +31,8 @@ class AlertNotifier(private val context: Context) : AlertPoster {
 
     fun isBlocked(): Boolean = !manager.areNotificationsEnabled()
 
-    @Synchronized
-    override fun post(alert: AlertEntity, channel: AlertChannel): PostResult {
-        if (isBlocked()) return PostResult.BLOCKED
+    override fun post(alert: AlertEntity, channel: AlertChannel): PostResult = synchronized(groupUpdates) {
+        if (isBlocked()) return@synchronized PostResult.BLOCKED
         val visibleChannel = if (channel == AlertChannel.BACKGROUND_SYNC) AlertChannel.QUIET else channel
         val placement = placementOf(alert)
         system.notify(placement.tag, ALERT_ID, alertNotification(alert, visibleChannel, placement))
@@ -41,13 +40,12 @@ class AlertNotifier(private val context: Context) : AlertPoster {
         if (others.isNotEmpty()) {
             system.notify(placement.group, SUMMARY_ID, summaryNotification(alert, visibleChannel, placement, others.size + 1))
         }
-        return PostResult.POSTED
+        PostResult.POSTED
     }
 
     fun dismiss(alert: AlertEntity) = dismiss(placementOf(alert))
 
-    @Synchronized
-    internal fun dismiss(placement: NotificationPlacement) {
+    internal fun dismiss(placement: NotificationPlacement) = synchronized(groupUpdates) {
         system.cancel(placement.tag, ALERT_ID)
         if ((childrenIn(placement.group) - placement.tag).isEmpty()) system.cancel(placement.group, SUMMARY_ID)
     }
@@ -118,6 +116,7 @@ class AlertNotifier(private val context: Context) : AlertPoster {
     ) = addAction(0, strings.getString(label), actionPendingIntent(context, alert, action))
 
     private companion object {
+        val groupUpdates = Any()
         const val ALERT_ID = 1
         const val SUMMARY_ID = 2
         const val MAX_NOTIFICATION_TEXT = 1000

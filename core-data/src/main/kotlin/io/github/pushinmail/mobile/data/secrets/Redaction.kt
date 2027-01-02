@@ -10,6 +10,7 @@ private val replacements = listOf(
     Regex("(?i)(AUTHENTICATE\\s+(?:XOAUTH2|PLAIN|OAUTHBEARER))\\s+\\S+") to "$1 $HIDDEN",
     Regex("(?i)(\\bLOGIN\\s+)(?:\"(?:\\\\.|[^\"\\\\])*\"|\\S+)\\s+(?:\"(?:\\\\.|[^\"\\\\])*\"|\\S+)") to "$1$HIDDEN $HIDDEN",
     Regex("(?i)(\"(?:$SECRET_NAMES)\"\\s*:\\s*)\"(?:\\\\.|[^\"\\\\])*\"") to "$1\"$HIDDEN\"",
+    Regex("(?i)\\b($SECRET_NAMES)(\\s*[=:]\\s*)(?:\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')") to "$1$2$HIDDEN",
     Regex("(?i)\\b($SECRET_NAMES)(\\s*[=:]\\s*)(?!Bearer \\[|Basic \\[)[^\\s&,\"'<>]+") to "$1$2$HIDDEN",
     Regex("(?i)([?&](?:key|code|code_verifier)=)[^&\\s\"'<>]+") to "$1$HIDDEN",
     Regex("\\b(?:sk-|gsk_|AIza|ya29\\.|fmu1-|xox[abpr]-)[A-Za-z0-9._-]{8,}") to HIDDEN,

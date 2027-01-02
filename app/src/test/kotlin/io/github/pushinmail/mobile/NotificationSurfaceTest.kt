@@ -50,6 +50,7 @@ class NotificationSurfaceTest {
             ),
             system.notificationChannels.associate { it.id to it.importance }
         )
+        assertEquals(Notification.VISIBILITY_SECRET, system.getNotificationChannel("background_sync").lockscreenVisibility)
         assertEquals(listOf("background_sync"), system.notificationChannels.filterNot { it.canShowBadge() }.map { it.id })
     }
 

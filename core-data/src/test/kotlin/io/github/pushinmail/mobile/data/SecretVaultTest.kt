@@ -69,6 +69,17 @@ class SecretVaultTest {
     }
 
     @Test
+    fun `erasing everything replaces an invalidated key`() {
+        vault.save(token, SecretValue.ofText("x"))
+        keystore.keysAreInvalidated = true
+        assertEquals(SecretRead.Lost(SecretFailure.KEY_INVALIDATED), vault.read(token))
+
+        vault.deleteEverything()
+        vault.save(token, SecretValue.ofText("y"))
+        assertEquals("y", (vault.read(token) as SecretRead.Found).value.revealText())
+    }
+
+    @Test
     fun `a secret copied to another account or damaged on disk is unreadable`() {
         vault.save(token, SecretValue.ofText("x"))
         val original = folder.root.walk().single { it.isFile }

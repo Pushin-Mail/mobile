@@ -17,6 +17,7 @@ import io.github.pushinmail.mobile.notifications.AlertPoster
 import io.github.pushinmail.mobile.notifications.DeliveryResult
 import io.github.pushinmail.mobile.notifications.applyAlertAction
 import io.github.pushinmail.mobile.notifications.createAlertChannels
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -167,6 +168,12 @@ class AlertDeliveryTest {
         assertTrue(logged.any { it.contains("IllegalStateException") })
         assertFalse(logged.any { it.contains("synthetic-secret-value") })
         assertEquals(DeliveryResult.Notified, delivery().deliver(testAlert("a")))
+    }
+
+    @Test
+    fun `cancellation is not reported as a posting failure`() = runTest {
+        val failure = runCatching { delivery { _, _ -> throw CancellationException("stop") }.deliver(testAlert("a")) }
+        assertTrue(failure.exceptionOrNull() is CancellationException)
     }
 
     @Test
