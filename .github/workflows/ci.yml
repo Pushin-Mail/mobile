@@ -73,3 +73,6 @@ jobs:
           script: ./gradlew :core-data:connectedDebugAndroidTest --console=plain
       - name: Check that tests ran
         run: grep -rqE --include='*.xml' '<testsuites? [^>]*tests="[1-9]' core-data/build/outputs/androidTest-results
+      - name: Show failed tests
+        if: failure()
+        run: grep -rh --include='*.xml' -B 1 -A 2 '<failure' core-data/build/outputs/androidTest-results
