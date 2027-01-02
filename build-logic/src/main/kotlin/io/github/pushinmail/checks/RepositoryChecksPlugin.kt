@@ -21,7 +21,7 @@ class RepositoryChecksPlugin : Plugin<Project> {
             repositoryRoot.set(project.layout.projectDirectory)
             checkedFiles.from(
                 project.fileTree(project.projectDir) {
-                    exclude("**/build/**", "**/.gradle/**", "**/.git/**", ".git", "**/.kotlin/**", "**/.idea/**", "local.properties")
+                    exclude("build/**", "*/build/**", "**/.gradle/**", "**/.git/**", ".git", "**/.kotlin/**", "**/.idea/**", "local.properties")
                 }
             )
         }

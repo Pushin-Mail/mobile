@@ -19,7 +19,7 @@ subprojects {
 
 tasks.register("verifyOffline") {
     group = "verification"
-    description = "Runs every offline gate for both flavors"
+    description = "Runs every offline gate for foss and compiles gms"
     dependsOn(
         "checkRepository",
         gradle.includedBuild("build-logic").task(":test"),

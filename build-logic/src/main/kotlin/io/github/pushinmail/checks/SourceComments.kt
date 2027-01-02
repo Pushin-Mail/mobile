@@ -2,7 +2,7 @@ package io.github.pushinmail.checks
 
 private val hashCommentExtensions = setOf("toml", "properties", "yml", "yaml", "sh", "pro")
 private val markupExtensions = setOf("xml", "svg")
-private val slashCommentExtensions = setOf("kt", "kts", "java", "js", "mjs")
+private val slashCommentExtensions = setOf("kt", "kts", "java")
 
 fun isCommentCheckedFile(path: String): Boolean {
     val extension = path.substringAfterLast('.', "")
@@ -13,7 +13,7 @@ fun findCommentLines(path: String, text: String): List<Int> {
     val extension = path.substringAfterLast('.', "")
     return when (extension) {
         in markupExtensions -> lineNumbersOf(text, Regex("<!--"))
-        in hashCommentExtensions -> findHashComments(text)
+        in hashCommentExtensions -> findHashComments(text, extension)
         in slashCommentExtensions -> SlashCommentScanner(text).scan()
         else -> emptyList()
     }
@@ -24,16 +24,20 @@ private fun lineNumbersOf(text: String, pattern: Regex): List<Int> =
 
 private fun lineNumberAt(text: String, offset: Int): Int = text.substring(0, offset).count { it == '\n' } + 1
 
-private fun findHashComments(text: String): List<Int> =
+private fun findHashComments(text: String, extension: String): List<Int> =
     text.lines().mapIndexedNotNull { index, line ->
-        val isShebang = index == 0 && line.startsWith("#!")
-        if (!isShebang && hasUnquotedHash(line)) index + 1 else null
+        val isShebang = extension == "sh" && index == 0 && line.startsWith("#!")
+        val isPropertiesComment = extension == "properties" && line.trimStart().startsWith("!")
+        if (isPropertiesComment || (!isShebang && hasUnquotedHash(line))) index + 1 else null
     }
 
 private fun hasUnquotedHash(line: String): Boolean {
     var quote: Char? = null
+    var escaped = false
     line.forEachIndexed { index, char ->
         when {
+            escaped -> escaped = false
+            quote == '"' && char == '\\' -> escaped = true
             quote != null -> if (char == quote) quote = null
             char == '"' || char == '\'' -> quote = char
             char == '#' && (index == 0 || line[index - 1].isWhitespace()) -> return true
@@ -47,7 +51,6 @@ private class SlashCommentScanner(private val text: String) {
     private var position = 0
 
     fun scan(): List<Int> {
-        if (text.startsWith("#!")) position = text.indexOf('\n').takeIf { it >= 0 } ?: text.length
         scanCode(stopAtBrace = false)
         return commentLines.toList()
     }
@@ -72,7 +75,8 @@ private class SlashCommentScanner(private val text: String) {
                     position++
                     scanString("\"", hasEscapes = true)
                 }
-                text[position] == '\'' -> skipCharacterLiteral()
+                text[position] == '\'' -> skipQuoted('\'', hasEscapes = true)
+                text[position] == '`' -> skipQuoted('`', hasEscapes = false)
                 text[position] == '{' -> {
                     depth++
                     position++
@@ -105,10 +109,10 @@ private class SlashCommentScanner(private val text: String) {
         }
     }
 
-    private fun skipCharacterLiteral() {
+    private fun skipQuoted(terminator: Char, hasEscapes: Boolean) {
         position++
-        while (position < text.length && text[position] != '\'') {
-            position += if (text[position] == '\\') 2 else 1
+        while (position < text.length && text[position] != terminator) {
+            position += if (hasEscapes && text[position] == '\\') 2 else 1
         }
         position++
     }

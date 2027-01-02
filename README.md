@@ -4,7 +4,7 @@ Mobile companion app for [`@pushin-mail/core`](https://github.com/Pushin-Mail/co
 
 ## Status
 
-Early development, with no usable release yet. The five-module Gradle project builds both flavors, and CI runs every offline check. The app itself is still a placeholder screen.
+Early development, with no usable release yet. The five-module Gradle project builds, and CI runs every offline check on `foss` and compiles `gms`. The app itself is still a placeholder screen.
 
 ## Build
 

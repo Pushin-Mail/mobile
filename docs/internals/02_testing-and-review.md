@@ -20,7 +20,7 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 `./gradlew verifyOffline` runs the first two offline in CI. The pseudolocale and locale-independence gates arrive with the first screen tests and the domain port:
 
 - **Catalog parity:** every translation uses the same placeholders and types as the default strings, has no keys the default lacks, and covers its language's plural categories. Missing translations fall back to English and do not fail the build, so translators can work in stages.
-- **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose, so `checkRepository` also rejects string literals in Compose text and semantics.
+- **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose, so `checkRepository` also rejects string literals inside `Text(...)` and in named text and semantics arguments. It matches patterns rather than types, so text passed through a variable still needs review.
 - **Pseudolocales:** debug builds enable `en-XA` (long, accented text) and `ar-XB` (right to left). Run screen tests in both to catch truncation, concatenated sentences, and mirrored-layout bugs before real translations exist.
 - **Locale independence:** run the conformance suite under a Turkish and an Arabic default locale as well as English. Every vector must give the same result.
 
@@ -60,7 +60,7 @@ Mocks written from documentation repeat its mistakes. Before building on an exte
 
 ## Three-layer verification
 
-1. **Layer 1 — Deterministic gates:** `./gradlew verifyOffline` runs every offline gate locally, and CI runs the same task on every PR, including docs-only ones. Test JVMs route sockets to a closed local port, so a test that needs the network fails. For docs and governance-only changes, `./gradlew checkRepository` is enough.
+1. **Layer 1 — Deterministic gates:** `./gradlew verifyOffline` runs every offline gate locally, and CI runs the same task on every PR, including docs-only ones. It covers `foss` fully and only compiles `gms`, which has no code of its own yet. Module test JVMs send TCP connections to a closed local port, so a test that calls a server fails. For docs and governance-only changes, `./gradlew checkRepository` is enough.
 2. **Layer 2 — Clean-context review:** Independent read-only pass against [REVIEW.md](../../REVIEW.md) (creator != reviewer), confirming the **risk tier**, invariants, and doc accuracy.
 3. **Layer 3 — Human review:** Maintainer reviews the **evidence packet** ([CONTRIBUTING.md](../../CONTRIBUTING.md)), **risk tier**, and design trade-offs (Tier 2 requires `@HaHaBlah` approval and an explicit rollback plan).
 
