@@ -20,9 +20,12 @@ class UnifiedPushTransport(private val context: Context) : DistributorTransport 
     override fun use(distributor: String?): Boolean {
         val previous = UnifiedPush.getSavedDistributor(context)
         chosen = distributor
-        if (distributor == previous) return false
-        if (distributor == null) UnifiedPush.removeDistributor(context) else UnifiedPush.saveDistributor(context, distributor)
-        return true
+        when (distributor) {
+            null -> UnifiedPush.removeDistributor(context)
+            previous -> Unit
+            else -> UnifiedPush.saveDistributor(context, distributor)
+        }
+        return distributor != previous
     }
 
     override suspend fun serve(sourceIds: Set<String>) {

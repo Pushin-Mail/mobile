@@ -41,7 +41,7 @@ class AlertNotifier(private val context: Context) : AlertPoster {
     override fun replace(shown: AlertEntity, alert: AlertEntity?, channel: AlertChannel) = synchronized(groupUpdates) {
         val placement = placementOf(shown)
         if (placement.tag in childrenIn(placement.group)) {
-            val isMoving = alert == null || placementOf(alert).tag != placement.tag
+            val isMoving = alert == null || placementOf(alert) != placement
             if (isMoving) dismiss(placement)
             if (alert != null) post(alert, channel, isSilent = true, replaced = placement.tag)
         }

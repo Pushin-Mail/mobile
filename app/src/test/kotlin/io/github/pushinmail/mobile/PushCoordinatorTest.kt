@@ -39,7 +39,7 @@ class PushCoordinatorTest {
         val dropped = mutableListOf<String>()
 
         override fun installed() = apps
-        override fun use(distributor: String?): Boolean = (current != null && current != distributor).also { current = distributor }
+        override fun use(distributor: String?): Boolean = (current != distributor).also { current = distributor }
         override fun drop(sourceId: String) {
             dropped += sourceId
         }

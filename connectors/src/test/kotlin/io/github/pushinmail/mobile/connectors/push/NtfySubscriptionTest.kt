@@ -51,6 +51,8 @@ class NtfySubscriptionTest {
         assertArrayEquals(byteArrayOf(0, 1, -1), binary.body)
         listOf("", "[]", "{}", """{"event":"message"}""", """{"id":"a&b","event":"message"}""", """{"event":"other"}""")
             .forEach { assertNull(it, parseNtfyEvent(it)) }
+        assertTrue(parseNtfyEvent(message("m1", "x".repeat(60_000))) is NtfyEvent.Message)
+        assertNull(parseNtfyEvent(message("m1", "x".repeat(64 * 1024))))
         val damaged = parseNtfyEvent("""{"id":"a1","event":"message","message":"%%","encoding":"base64"}""") as NtfyEvent.Message
         assertEquals(0, damaged.body.size)
     }
