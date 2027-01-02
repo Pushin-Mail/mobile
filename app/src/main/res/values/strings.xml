@@ -23,6 +23,19 @@
     <string name="action_not_urgent">Not Urgent</string>
     <string name="action_mute_thread">Mute Thread</string>
 
+    <string name="alert_screen_title">Alert</string>
+    <string name="alert_back">Back to alerts</string>
+    <string name="alert_summary_label">Summary</string>
+    <string name="alert_loading">Loading the full message…</string>
+    <string name="alert_load_failed">The full message couldn\'t be loaded from your server. Check your connection and that the server is still connected to this phone, then try again.</string>
+    <string name="alert_load_again">Try again</string>
+    <string name="alert_shortened">You muted this sender or thread, so only the start of this message was kept.</string>
+    <string name="alert_gone">This alert is no longer on this phone.</string>
+    <string name="alert_open_mail">Open mail app</string>
+    <string name="alert_open_chat">Open chat app</string>
+    <string name="alert_no_mail_app">No mail app could be opened. Install one or turn it on, then try again.</string>
+    <string name="alert_no_chat_app">Pushin Mail can\'t open this chat for you. Open the chat app yourself to reply.</string>
+
     <string name="home_empty">No alerts yet.</string>
     <string name="home_loading">Opening your alerts…</string>
     <string name="home_blocked_title">Notifications are off</string>

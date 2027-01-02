@@ -1,6 +1,7 @@
 package io.github.pushinmail.mobile.data.storage
 
 import androidx.room.withTransaction
+import io.github.pushinmail.mobile.domain.AlertChannel
 import io.github.pushinmail.mobile.domain.PriorityMapping
 import io.github.pushinmail.mobile.domain.PromptProfile
 import io.github.pushinmail.mobile.domain.TriageSettings
@@ -13,12 +14,14 @@ import kotlinx.serialization.json.Json
 data class AppSettings(
     val triage: TriageSettings = TriageSettings(),
     val promptProfile: PromptProfile? = null,
-    val priorityMapping: PriorityMapping = PriorityMapping(),
+    val customPriorityMapping: PriorityMapping? = null,
     val retentionDays: Int = DEFAULT_RETENTION_DAYS,
     val uiLockEnabled: Boolean = false,
     val softwareKeystoreWarningSeen: Boolean = false,
     val pushDistributor: String? = null
 ) {
+    val priorityMapping: PriorityMapping get() = customPriorityMapping ?: PriorityMapping()
+
     init {
         require(retentionDays in 1..MAX_RETENTION_DAYS) { "Retention must be between 1 and $MAX_RETENTION_DAYS days" }
     }
@@ -35,6 +38,13 @@ internal val storageJson = Json {
     encodeDefaults = true
 }
 
+@Serializable
+private class EarlierSettings(val priorityMapping: PriorityMapping? = null)
+
+private val earlierDefaultMapping = PriorityMapping(
+    urgentByPriority = listOf(AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.CRITICAL)
+)
+
 class SettingsRepository(private val database: PushinMailDatabase) {
     suspend fun load(): AppSettings = decode(database.settings().load())
 
@@ -46,7 +56,13 @@ class SettingsRepository(private val database: PushinMailDatabase) {
 
     suspend fun export(): String = storageJson.encodeToString(load())
 
-    private fun decode(json: String?): AppSettings = json?.let { storageJson.decodeFromString(it) } ?: AppSettings()
+    private fun decode(json: String?): AppSettings {
+        if (json == null) return AppSettings()
+        val settings = storageJson.decodeFromString<AppSettings>(json)
+        val earlier = storageJson.decodeFromString<EarlierSettings>(json).priorityMapping
+        val isCustom = earlier != null && earlier != earlierDefaultMapping && settings.customPriorityMapping == null
+        return if (isCustom) settings.copy(customPriorityMapping = earlier) else settings
+    }
 
     private companion object {
         const val SETTINGS_ROW = 1

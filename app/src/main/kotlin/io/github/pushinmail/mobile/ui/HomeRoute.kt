@@ -4,6 +4,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.darkColorScheme
@@ -11,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -43,6 +46,8 @@ class HomeActions(
     val choosePushApp: (String) -> Unit,
     val allowBackground: () -> Unit,
     val openAlert: (AlertKey) -> Unit,
+    val closeAlert: () -> Unit,
+    val openMessageApp: (AlertEntity) -> Boolean,
     val sendTestAlerts: (() -> Unit)?
 )
 
@@ -70,6 +75,7 @@ private fun ReadyHome(
     actions: HomeActions,
     pairing: PairingActions
 ) {
+    val listState = rememberLazyListState()
     val settingsFlow = remember(database) { SettingsRepository(database).observe() }
     val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
     val current = settings ?: return CenteredMessage(R.string.home_loading, "home_loading")
@@ -81,7 +87,7 @@ private fun ReadyHome(
     } else if (screen.pairing != PairingStep.Closed) {
         PairingScreen(screen.pairing, pairing)
     } else {
-        UnlockedHome(container, database, screen, current, actions)
+        UnlockedHome(container, database, screen, current, actions, listState)
     }
 }
 
@@ -91,34 +97,35 @@ private fun UnlockedHome(
     database: PushinMailDatabase,
     screen: MainScreenState,
     settings: AppSettings,
-    actions: HomeActions
+    actions: HomeActions,
+    listState: LazyListState
 ) {
     val alertsFlow = remember(database) { AlertRepository(database).observeDelivered() }
     val alerts by alertsFlow.collectAsStateWithLifecycle(initialValue = null)
-    val softwareKeystore by produceState(false, container) { value = container.hasSoftwareKeystore() }
-    val openedKey = screen.openedAlert
-    val opened by produceState<AlertEntity?>(null, openedKey, database) {
-        val saved = openedKey?.let { AlertRepository(database).find(it.sourceId, it.alertId) }
-        value = saved
-        if (saved != null && saved.bodyText == null) {
-            container.serverFeed(database).loadFullText(saved)
-            value = AlertRepository(database).find(saved.sourceId, saved.alertId)
-        }
-    }
+    val softwareKeystore by produceState<Boolean?>(null, container) { value = container.hasSoftwareKeystore() }
     val sourcesFlow = remember(database) { database.sources().observeAll() }
-    val sources by sourcesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val sources by sourcesFlow.collectAsStateWithLifecycle(initialValue = null)
     val serversFlow = remember(database) { container.servers(database).observeAll() }
-    val servers by serversFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val servers by serversFlow.collectAsStateWithLifecycle(initialValue = null)
     val feedResults by container.feedResults.collectAsStateWithLifecycle()
     val socketServers by container.push.listener.connected.collectAsStateWithLifecycle()
     val distributedServers by container.push.servedByDistributor.collectAsStateWithLifecycle()
-    val labels = sources.associate { it.id to it.label }
+    val labels = sources.orEmpty().associate { it.id to it.label }
+    screen.openedAlert?.let { opened ->
+        key(opened) { AlertRoute(container, database, opened, labels[opened.sourceId], actions) }
+        return
+    }
+    val savedAlerts = alerts
+    val savedServers = servers
+    val keystoreIsSoftware = softwareKeystore
+    if (savedAlerts == null || savedServers == null || sources == null || keystoreIsSoftware == null) {
+        return CenteredMessage(R.string.home_loading, "home_loading")
+    }
     HomeScreen(
         state = HomeUiState(
-            alerts = alerts,
-            opened = opened,
+            alerts = savedAlerts,
             sourceLabels = labels,
-            servers = servers.map {
+            servers = savedServers.map {
                 val push = when (it.sourceId) {
                     in distributedServers -> PushState.PUSH_APP
                     in socketServers -> PushState.CONNECTED
@@ -129,12 +136,13 @@ private fun UnlockedHome(
             pushApps = screen.pushApps,
             selectedPushApp = settings.pushDistributor,
             batteryRestricted = screen.batteryRestricted &&
-                servers.any { it.status == ServerStatus.CONNECTED && it.sourceId !in distributedServers },
+                savedServers.any { it.status == ServerStatus.CONNECTED && it.sourceId !in distributedServers },
             notificationsBlocked = screen.notificationsBlocked,
-            showKeystoreWarning = softwareKeystore && !settings.softwareKeystoreWarningSeen,
+            showKeystoreWarning = keystoreIsSoftware && !settings.softwareKeystoreWarningSeen,
             lockEnabled = settings.uiLockEnabled,
             canLock = screen.canLock
         ),
-        actions = actions
+        actions = actions,
+        listState = listState
     )
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
@@ -37,8 +38,7 @@ import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.testAlertsLabel
 
 data class HomeUiState(
-    val alerts: List<AlertEntity>?,
-    val opened: AlertEntity?,
+    val alerts: List<AlertEntity>,
     val sourceLabels: Map<String, String>,
     val servers: List<ServerCardState>,
     val pushApps: List<PushApp>,
@@ -51,9 +51,10 @@ data class HomeUiState(
 )
 
 @Composable
-fun HomeScreen(state: HomeUiState, actions: HomeActions) {
+fun HomeScreen(state: HomeUiState, actions: HomeActions, listState: LazyListState) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("home_list"),
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -66,7 +67,6 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
         if (state.batteryRestricted) {
             item { NoticeCard(batteryNotice, "home_battery", actions.allowBackground) }
         }
-        state.opened?.let { alert -> item { AlertCard(alert, state.sourceLabels[alert.sourceId], actions, opened = true) } }
         items(state.servers, key = { "server:${it.sourceId}" }) { ServerCard(it, actions) }
         item {
             OutlinedButton(actions.connectServer, Modifier.fillMaxWidth().testTag("home_connect_server")) {
@@ -84,27 +84,21 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 }
             }
         }
-        if (state.alerts?.isEmpty() == true) {
+        if (state.alerts.isEmpty()) {
             item { Text(stringResource(R.string.home_empty), Modifier.testTag("home_empty")) }
         }
         items(
-            items = state.alerts.orEmpty().filterNot { it.sourceId == state.opened?.sourceId && it.alertId == state.opened.alertId },
+            items = state.alerts,
             key = { "${it.sourceId.length}:${it.sourceId}:${it.alertId}" }
-        ) { AlertCard(it, state.sourceLabels[it.sourceId], actions, opened = false) }
+        ) { AlertCard(it, state.sourceLabels[it.sourceId], actions) }
     }
 }
 
 @Composable
-private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeActions, opened: Boolean) {
-    val colors = if (opened) {
-        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    } else {
-        CardDefaults.cardColors()
-    }
+private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeActions) {
     Card(
         onClick = { actions.openAlert(AlertKey(alert.sourceId, alert.alertId)) },
-        modifier = Modifier.fillMaxWidth().testTag(if (opened) "home_opened_alert" else "home_alert"),
-        colors = colors
+        modifier = Modifier.fillMaxWidth().testTag("home_alert")
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -112,7 +106,7 @@ private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeAct
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = alert.senderName.ifBlank { alert.senderAddress.ifBlank { alert.senderHandle } },
+                text = senderOf(alert),
                 style = MaterialTheme.typography.labelMedium
             )
             Text(
@@ -121,10 +115,9 @@ private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeAct
                 } else {
                     alert.summary.ifBlank { alert.bodyText ?: alert.preview }
                 },
-                maxLines = if (opened) Int.MAX_VALUE else 3,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
-            if (opened && alert.summary.isNotBlank()) Text(alert.bodyText ?: alert.preview, Modifier.testTag("home_opened_body"))
             sourceLabel?.let {
                 Text(it, Modifier.testTag("home_alert_source"), style = MaterialTheme.typography.labelSmall)
             }
@@ -135,6 +128,9 @@ private fun AlertCard(alert: AlertEntity, sourceLabel: String?, actions: HomeAct
         }
     }
 }
+
+internal fun senderOf(alert: AlertEntity): String =
+    alert.senderName.ifBlank { alert.senderAddress.ifBlank { alert.senderHandle } }
 
 @Composable
 private fun LockToggle(enabled: Boolean, canLock: Boolean, onChange: (Boolean) -> Unit) {

@@ -15,11 +15,14 @@ import io.github.pushinmail.mobile.notifications.AlertHandoffActivity
 import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.notifications.AlertNotifier
 import io.github.pushinmail.mobile.notifications.HandoffRequest
+import io.github.pushinmail.mobile.notifications.MessageApp
 import io.github.pushinmail.mobile.notifications.NotificationPlacement
 import io.github.pushinmail.mobile.notifications.alertKeyFrom
 import io.github.pushinmail.mobile.notifications.backgroundSyncNotification
 import io.github.pushinmail.mobile.notifications.createAlertChannels
+import io.github.pushinmail.mobile.notifications.messageAppFor
 import io.github.pushinmail.mobile.notifications.openMessage
+import io.github.pushinmail.mobile.notifications.openMessageApp
 import io.github.pushinmail.mobile.data.storage.AlertRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -49,6 +52,10 @@ class NotificationSurfaceTest {
                 "background_sync" to NotificationManager.IMPORTANCE_LOW
             ),
             system.notificationChannels.associate { it.id to it.importance }
+        )
+        assertEquals(
+            setOf("critical_alert", "urgent_alert"),
+            system.notificationChannels.filter { it.shouldVibrate() }.map { it.id }.toSet()
         )
         assertEquals(Notification.VISIBILITY_SECRET, system.getNotificationChannel("background_sync").lockscreenVisibility)
         assertEquals(listOf("background_sync"), system.notificationChannels.filterNot { it.canShowBadge() }.map { it.id })
@@ -122,6 +129,23 @@ class NotificationSurfaceTest {
             assertEquals(ComponentName(context, MainActivity::class.java), started.component)
             assertEquals(AlertKey("phone", "a"), alertKeyFrom(started))
         }
+    }
+
+    @Test
+    fun `an alert offers only an app that can be opened and never returns to itself`() {
+        assertEquals(MessageApp.MAIL, messageAppFor(context, "core", "email"))
+        assertEquals(MessageApp.UNKNOWN_CHAT, messageAppFor(context, "core", "chat"))
+        assertEquals(MessageApp.NONE, messageAppFor(context, "core", "notification"))
+        assertEquals(MessageApp.NONE, messageAppFor(context, "core", ""))
+        val noApps = object : ContextWrapper(context) {
+            override fun startActivity(intent: Intent) = throw ActivityNotFoundException("none")
+        }
+        assertFalse(openMessageApp(noApps, "gmail", "email"))
+
+        install("im.vector.app", Intent.CATEGORY_LAUNCHER)
+        assertEquals(MessageApp.CHAT, messageAppFor(context, "matrix", "chat"))
+        assertTrue(openMessageApp(context, "matrix", "chat"))
+        assertEquals("im.vector.app", nextStarted().component?.packageName)
     }
 
     @Test

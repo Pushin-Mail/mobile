@@ -20,6 +20,9 @@ class AlertHandoffActivity : Activity() {
     }
 }
 
+private const val EMAIL_KIND = "email"
+private const val CHAT_KIND = "chat"
+
 private val appPackages: Map<String, List<String>> = mapOf(
     "gmail" to listOf("com.google.android.gm"),
     "outlook" to listOf("com.microsoft.office.outlook"),
@@ -30,14 +33,28 @@ private val appPackages: Map<String, List<String>> = mapOf(
     "matrix" to listOf("io.element.android.x", "im.vector.app")
 )
 
-internal fun openMessage(context: Context, request: HandoffRequest) {
-    val launchers = appPackages[request.provider].orEmpty()
-        .mapNotNull(context.packageManager::getLaunchIntentForPackage)
-    val mailApp = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL)
-        .takeIf { request.sourceKind == "email" }
-    val opened = (launchers + listOfNotNull(mailApp)).any { open(context, it) }
-    if (!opened) context.startActivity(showAlertIntent(context, request.key))
+enum class MessageApp { MAIL, CHAT, UNKNOWN_CHAT, NONE }
+
+internal fun messageAppFor(context: Context, provider: String, sourceKind: String): MessageApp = when (sourceKind) {
+    EMAIL_KIND -> MessageApp.MAIL
+    CHAT_KIND -> if (launchersFor(context, provider).isEmpty()) MessageApp.UNKNOWN_CHAT else MessageApp.CHAT
+    else -> MessageApp.NONE
 }
+
+internal fun openMessage(context: Context, request: HandoffRequest) {
+    if (!openMessageApp(context, request.provider, request.sourceKind)) {
+        context.startActivity(showAlertIntent(context, request.key))
+    }
+}
+
+internal fun openMessageApp(context: Context, provider: String, sourceKind: String): Boolean {
+    val mailApp = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL)
+        .takeIf { sourceKind == EMAIL_KIND }
+    return (launchersFor(context, provider) + listOfNotNull(mailApp)).any { open(context, it) }
+}
+
+private fun launchersFor(context: Context, provider: String): List<Intent> =
+    appPackages[provider].orEmpty().mapNotNull(context.packageManager::getLaunchIntentForPackage)
 
 private fun open(context: Context, intent: Intent): Boolean = try {
     context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

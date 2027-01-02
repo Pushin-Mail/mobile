@@ -1,5 +1,6 @@
 package io.github.pushinmail.mobile
 
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pushinmail.mobile.data.storage.AlertRepository
@@ -52,7 +53,7 @@ class AlertDeliveryTest {
     private fun delivery(poster: AlertPoster = notifier) = AlertDelivery(database, poster) { now }
 
     private fun active(summaries: Boolean = false) = system.activeNotifications.filter {
-        (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) == summaries
+        (it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) == summaries
     }
 
     private fun titles() = active().map { it.notification.extras.getCharSequence("android.title").toString() }.toSet()
@@ -93,6 +94,13 @@ class AlertDeliveryTest {
     }
 
     @Test
+    fun `only new alerts can make a sound, never a group summary`() = runTest {
+        listOf("a", "b").forEach { delivery().deliver(testAlert(it, collapse = it).copy(priority = 1)) }
+        assertEquals(List(2) { Notification.GROUP_ALERT_CHILDREN }, active().map { it.notification.groupAlertBehavior })
+        assertEquals(Notification.GROUP_ALERT_CHILDREN, active(summaries = true).single().notification.groupAlertBehavior)
+    }
+
+    @Test
     fun `the same alert notifies once`() = runTest {
         assertEquals(DeliveryResult.Notified, delivery().deliver(testAlert("a")))
         system.cancelAll()
@@ -106,6 +114,9 @@ class AlertDeliveryTest {
         val cases = mapOf(
             testAlert("critical", "t1").copy(priority = 3) to AlertChannel.CRITICAL,
             testAlert("urgent", "t2") to AlertChannel.URGENT,
+            testAlert("normal", "t5").copy(priority = 1) to AlertChannel.URGENT,
+            testAlert("low", "t6").copy(priority = 0) to AlertChannel.QUIET,
+            testAlert("calm", "t7").copy(priority = 1, isUrgent = false) to AlertChannel.QUIET,
             testAlert("quiet", "t3").copy(isUrgent = false) to AlertChannel.QUIET
         )
         cases.forEach { (alert, channel) ->
@@ -114,7 +125,7 @@ class AlertDeliveryTest {
         }
         val before = system.notificationChannels.map { it.id }.toSet()
         SettingsRepository(database).update {
-            it.copy(priorityMapping = PriorityMapping(urgentByPriority = listOf(AlertChannel.BACKGROUND_SYNC)))
+            it.copy(customPriorityMapping = PriorityMapping(urgentByPriority = listOf(AlertChannel.BACKGROUND_SYNC)))
         }
         delivery().deliver(testAlert("odd", "t4"))
         assertEquals(AlertChannel.QUIET.id, active().single { it.tag.endsWith("t4") }.notification.channelId)

@@ -14,12 +14,14 @@ import io.github.pushinmail.mobile.data.secrets.SecretFailure
 import io.github.pushinmail.mobile.data.secrets.SecretVault
 import io.github.pushinmail.mobile.data.secrets.SecretVaultException
 import io.github.pushinmail.mobile.data.secrets.describeSafely
+import io.github.pushinmail.mobile.data.storage.AlertRepository
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.Retention
 import io.github.pushinmail.mobile.data.storage.SourceRepository
 import io.github.pushinmail.mobile.data.storage.openEncryptedDatabase
 import io.github.pushinmail.mobile.notifications.AlertDelivery
+import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.notifications.AlertNotifier
 import io.github.pushinmail.mobile.push.PushSystem
 import io.github.pushinmail.mobile.servers.FeedResult
@@ -33,6 +35,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,6 +104,22 @@ class AppContainer(
 
     fun serverFeed(database: PushinMailDatabase) =
         ServerFeed(database, servers(database), companion, delivery(database), now, scheduleServerCheck)
+
+    suspend fun loadFullText(key: AlertKey): Boolean = scope.async {
+        try {
+            val database = open() ?: return@async false
+            val alerts = AlertRepository(database)
+            alerts.find(key.sourceId, key.alertId)
+                ?.takeIf { it.suppressionCode == null }
+                ?.let { serverFeed(database).loadFullText(it) }
+            alerts.find(key.sourceId, key.alertId)?.bodyText != null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(LOG_TAG, "Could not load an alert: ${describeSafely(error)}")
+            false
+        }
+    }.await()
 
     private val refreshed = MutableStateFlow<Map<String, FeedResult>>(emptyMap())
     val feedResults: StateFlow<Map<String, FeedResult>> = refreshed.asStateFlow()

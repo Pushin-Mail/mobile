@@ -16,6 +16,7 @@ fun createAlertChannels(context: Context) {
             val (name, description) = labelsOf(channel)
             NotificationChannel(channel.id, strings.getString(name), importanceOf(channel)).apply {
                 this.description = strings.getString(description)
+                enableVibration(channel == AlertChannel.CRITICAL || channel == AlertChannel.URGENT)
                 setShowBadge(channel != AlertChannel.BACKGROUND_SYNC)
                 if (channel == AlertChannel.BACKGROUND_SYNC) lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
