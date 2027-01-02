@@ -21,9 +21,11 @@ fun interface AlertPoster {
 internal data class NotificationPlacement(val tag: String, val group: String)
 
 internal fun placementOf(alert: AlertEntity): NotificationPlacement {
-    val scope = "${alert.sourceId.length}:${alert.sourceId}:"
+    val scope = sourceScope(alert.sourceId)
     return NotificationPlacement(tag = "alert:$scope${alert.collapseId}", group = "group:$scope${alert.groupKey}")
 }
+
+private fun sourceScope(sourceId: String) = "${sourceId.length}:$sourceId:"
 
 class AlertNotifier(private val context: Context) : AlertPoster {
     private val manager = NotificationManagerCompat.from(context)
@@ -41,6 +43,13 @@ class AlertNotifier(private val context: Context) : AlertPoster {
             system.notify(placement.group, SUMMARY_ID, summaryNotification(alert, visibleChannel, placement, others.size + 1))
         }
         PostResult.POSTED
+    }
+
+    fun dismissSource(sourceId: String) = synchronized(groupUpdates) {
+        val scope = sourceScope(sourceId)
+        system.activeNotifications
+            .filter { it.tag?.startsWith("alert:$scope") == true || it.tag?.startsWith("group:$scope") == true }
+            .forEach { system.cancel(it.tag, it.id) }
     }
 
     fun dismiss(alert: AlertEntity) = dismiss(placementOf(alert))

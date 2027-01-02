@@ -28,8 +28,15 @@ class RedactionTest {
             "token=\"$secret\"",
             "secret = 'with \\' quote $secret'",
             "Zoho-oauthtoken $secret",
-            "invalid key sk-$secret"
+            "invalid key sk-$secret",
+            "refused pmd_$secret",
+            "https://ntfy.example.com/topic?auth=$secret"
         ).forEach { text -> assertFalse(text, redactSecrets(text).contains(secret)) }
+    }
+
+    @Test
+    fun `hides push topics but keeps their host`() {
+        assertEquals("https://ntfy.sh/[redacted]/ws", redactSecrets("https://ntfy.sh/upSynthetic000/ws"))
     }
 
     @Test

@@ -31,6 +31,10 @@ import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -323,6 +327,36 @@ class StorageTest {
         }
         assertEquals(1, keystore.usedSpecs.distinct().size)
         assertFalse(settings.export().contains("synthetic-token-value"))
+    }
+
+    @Test
+    fun `upgrading the first version keeps saved alerts and matches the new schema`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "upgrade-test.db"
+        val schema = Json.parseToJsonElement(File("schemas/${PushinMailDatabase::class.java.name}/1.json").readText())
+            .jsonObject.getValue("database").jsonObject
+        context.openOrCreateDatabase(name, 0, null).use { old ->
+            schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
+                val table = entity.getValue("tableName").jsonPrimitive.content
+                val indices = entity["indices"]?.jsonArray.orEmpty().map { it.jsonObject }
+                (listOf(entity) + indices).forEach {
+                    old.execSQL(it.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+                }
+            }
+            schema.getValue("setupQueries").jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            old.execSQL("INSERT INTO sources VALUES ('phone', 'ON_DEVICE', 'gmail', 'Synthetic', 1)")
+            old.execSQL(
+                "INSERT INTO alerts VALUES ('phone', 'kept', 1, 'email', 'gmail', 'c', 'c', 'c', '', '', 'Ann', '', 'Kept title', " +
+                    "'', NULL, '', '', 'rule', NULL, 2, 1, 0, NULL, NULL)"
+            )
+            old.version = 1
+        }
+        val upgraded = Room.databaseBuilder(context, PushinMailDatabase::class.java, name)
+            .addMigrations(*PushinMailDatabase.migrations).build()
+        assertEquals("Synthetic", upgraded.sources().find("phone")?.label)
+        assertEquals("Kept title", upgraded.alerts().find("phone", "kept")?.title)
+        assertEquals(emptyList<Any>(), upgraded.pairedServers().all())
+        upgraded.close()
     }
 
     @Test

@@ -12,6 +12,8 @@ import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.domain.PriorityMapper
 import io.github.pushinmail.mobile.domain.PrioritySignal
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface DeliveryResult {
     data object Notified : DeliveryResult
@@ -38,15 +40,33 @@ class AlertDelivery(
         }
         alerts.recordDelivered(record, settings.load().triage.maxBodyLength)
         val stored = alerts.find(record.sourceId, record.alertId)
-        return if (stored == null || stored.notifiedAt != null || stored.suppressionCode != null) {
-            DeliveryResult.AlreadyHandled
+        return if (stored == null) DeliveryResult.AlreadyHandled else notifyOnce(stored)
+    }
+
+    suspend fun saveWithoutNotifying(record: AlertRecord) {
+        alerts.recordDelivered(record, settings.load().triage.maxBodyLength, notifiedAt = now())
+    }
+
+    suspend fun saveForLater(record: AlertRecord) {
+        val mutedBy = feedback.suppressionFor(record)
+        if (mutedBy != null) {
+            alerts.recordSuppressed(record, mutedBy)
         } else {
-            notify(stored)
+            alerts.recordDelivered(record, settings.load().triage.maxBodyLength)
         }
     }
 
     suspend fun deliverPending() {
-        alerts.findUnnotified(since = now() - MAX_LATE_DELIVERY_MS).forEach { notify(it) }
+        alerts.findUnnotified(since = now() - MAX_LATE_DELIVERY_MS).forEach { notifyOnce(it) }
+    }
+
+    private suspend fun notifyOnce(alert: AlertEntity): DeliveryResult = notifying.withLock {
+        val current = alerts.find(alert.sourceId, alert.alertId)
+        if (current == null || current.notifiedAt != null || current.suppressionCode != null) {
+            DeliveryResult.AlreadyHandled
+        } else {
+            notify(current)
+        }
     }
 
     private suspend fun notify(alert: AlertEntity): DeliveryResult {
@@ -67,7 +87,11 @@ class AlertDelivery(
         return DeliveryResult.Notified
     }
 
-    private companion object {
+    companion object {
+        private val notifying = Mutex()
+
+        suspend fun <T> withoutNotifying(change: suspend () -> T): T = notifying.withLock { change() }
+
         const val MAX_LATE_DELIVERY_MS = 24L * 60 * 60 * 1000
     }
 }

@@ -33,6 +33,49 @@
     <string name="home_lock_text">Ask for your fingerprint, face or screen lock to open the app. Alerts keep arriving while it\'s locked.</string>
     <string name="home_lock_unavailable">Set a screen lock on this phone to use this.</string>
 
+    <string name="home_connect_server">Connect a server</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+
+    <string name="pairing_title">Connect your Pushin Mail server</string>
+    <string name="pairing_text">Create a pairing code on your server, then scan it here. A code works once and lasts 10 minutes. Anyone who sees it could read your alerts, so don\'t share it.</string>
+    <string name="pairing_scan">Scan code</string>
+    <string name="pairing_paste">Paste code</string>
+    <string name="pairing_scan_hint">Point the camera at the code.</string>
+    <string name="pairing_confirm_title">Connect to this server?</string>
+    <string name="pairing_confirm_text">Only continue if this is your server. It will be able to send alerts to this phone.</string>
+    <string name="pairing_confirm_push">Alerts travel encrypted through %1$s, which can\'t read them.</string>
+    <string name="pairing_connect">Connect</string>
+    <string name="pairing_connecting">Connecting to %1$s…</string>
+    <string name="pairing_waiting">%1$s doesn\'t recognize the code yet. Trying again for up to a minute…</string>
+    <string name="pairing_done_title">Connected to %1$s</string>
+    <string name="pairing_done_text">Its recent alerts will appear in your feed.</string>
+
+    <string name="pairing_problem_camera">The camera isn\'t available. Allow camera access in Android settings, or paste the code instead.</string>
+    <string name="pairing_problem_clipboard">There is nothing to paste. Copy the pairing code first.</string>
+    <string name="pairing_problem_not_code">That isn\'t a Pushin Mail pairing code.</string>
+    <string name="pairing_problem_type">That is a different kind of Pushin Mail code. Create a pairing code for this phone on your server.</string>
+    <string name="pairing_problem_version">This code needs a newer version of the app. Update Pushin Mail and try again.</string>
+    <string name="pairing_problem_https">This server\'s address isn\'t secure. Set up an address that starts with https:// and create a new code.</string>
+    <string name="pairing_problem_damaged">This code is damaged or incomplete. Create a new one on your server.</string>
+    <string name="pairing_failed_already">This phone has already used this code. Create a new one to connect again.</string>
+    <string name="pairing_failed_refused">The server refused this code. It has expired or was already used. Create a new one on your server.</string>
+    <string name="pairing_failed_unsupported">This server can\'t pair with phones. Update Pushin Mail on the server, then create a new code.</string>
+    <string name="pairing_failed_not_ready">The server isn\'t set up for phones yet. It needs storage and an encryption key (SECRET_VAULT_KEY).</string>
+    <string name="pairing_failed_not_reached">Couldn\'t reach the server. Check your connection and the server\'s address, then try the same code again.</string>
+    <string name="pairing_failed_reply_lost">The connection failed while pairing, so this code may be used up. Create a new one on your server.</string>
+    <string name="pairing_failed_not_saved">The pairing couldn\'t be saved on this phone. Create a new code on your server and try again.</string>
+
+    <string name="server_connected">Connected</string>
+    <string name="server_checking">The server didn\'t accept this phone. Checking again in a minute or two.</string>
+    <string name="server_unavailable">Couldn\'t reach the server. Saved alerts are still here.</string>
+    <string name="server_needs_pairing">This phone is no longer connected to the server. Pair it again to get alerts.</string>
+    <string name="server_pair_again">Pair again</string>
+    <string name="server_refresh">Refresh</string>
+    <string name="server_remove">Remove</string>
+    <string name="server_remove_title">Remove %1$s?</string>
+    <string name="server_remove_text">This deletes its key and saved alerts from this phone. The phone can\'t remove itself from the server, so remove it there too. Until you do, the server keeps sending encrypted alerts.</string>
+
     <string name="storage_lost_title">Saved data can\'t be read</string>
     <string name="storage_lost_text">The key that protects it is gone from this phone. You can erase the saved data and connect your accounts again. Your mail isn\'t affected.</string>
     <string name="storage_lost_action">Erase and start over</string>
