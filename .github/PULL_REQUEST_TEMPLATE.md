@@ -13,7 +13,7 @@ Select all change types and the highest touched **risk tier** from [`REVIEW.md#r
 
 - [ ] **Tier 0 (Low):** Docs, templates, or test-only additions
 - [ ] **Tier 1 (Medium):** Non-Tier-2 application source or utility scripts
-- [ ] **Tier 2 (High — requires `@HaHaBlah` approval & rollback plan):** Governance (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `opencode.json`, `.gitignore`, `.github/CODEOWNERS`, `.github/SECURITY.md`, `.github/workflows/**`), plus (once scaffolded) build/dependency/lockfile configs, signing configs, OS permission manifests, auth/OAuth, secret storage, and inbound/network trust boundaries
+- [ ] **Tier 2 (High — requires `@HaHaBlah` approval & rollback plan):** Governance (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `opencode.json`, `.gitignore`, `.github/CODEOWNERS`, `.github/SECURITY.md`, `.github/workflows/**`), build/dependency/lockfile configs, signing configs, OS permission manifests, auth/OAuth, secret storage, and inbound/network trust boundaries
 
 ## Evidence Packet
 Provide sanitized verification output (synthetic values only — keep real tokens, keystores, and personal emails out):

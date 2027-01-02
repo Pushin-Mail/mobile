@@ -5,22 +5,22 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 ## Offline test bar
 
 - Run every automated test 100% **offline** using **synthetic** inputs (`example.com`, dummy tokens) and mocked network, storage, and OS bridges. Keep real devices, real accounts, and live push gateways inside **live** **canary** runs.
-- **Extend before adding.** Add new cases to the matching domain suite rather than creating a standalone test file per bug fix. Once the app toolchain lands, leave formatting, unused bindings, comment checks, and static/type checks to automated lint and type checks.
+- **Extend before adding.** Add new cases to the matching domain suite rather than creating a standalone test file per bug fix. Leave formatting, unused bindings, comment checks, and static/type checks to automated lint and type checks.
 - **Regression proof.** For bug fixes, confirm the new **offline** regression test goes **red** before the fix and **green** after.
 
 ## Cross-repo conformance tests
 
 `conformance/*.json` is copied byte-for-byte from `@pushin-mail/core` and SHA-256 pinned in `conformance/conformance-version.json` so offline CI and F-Droid builds need neither submodules nor network access.
 
-- When the Gradle project lands, `:core-domain` pure-JVM tests load root `conformance/` directly (`sourceSets["test"].resources.srcDir(rootProject.file("conformance"))`), verify every file's SHA-256 digest against `conformance-version.json`, and execute every suite offline.
-- Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, E2EE framing, or the email provider catalog (`email-providers.json`), and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm `conformance-version.json` pins an immutable merged commit SHA on `Pushin-Mail/core` `main` (unmerged local pins carry `"status": "unmerged-local-pin"` until the core PR lands).
+- `:core-domain` pure-JVM tests load root `conformance/` directly and verify every file's SHA-256 digest against `conformance-version.json`. `.gitattributes` turns off line-ending conversion for these files, so every checkout holds the bytes Git stores. Compute pins from those bytes (`git show HEAD:conformance/rules.json | sha256sum`).
+- Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, E2EE framing, or the email provider catalog (`email-providers.json`), and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm that `coreCommit` in `conformance-version.json` is reachable from `Pushin-Mail/core` `main`.
 
 ## Localization gates
 
-These run offline in CI once the Gradle project lands:
+`./gradlew verifyOffline` runs the first two offline in CI. The pseudolocale and locale-independence gates arrive with the first screen tests and the domain port:
 
 - **Catalog parity:** every translation uses the same placeholders and types as the default strings, has no keys the default lacks, and covers its language's plural categories. Missing translations fall back to English and do not fail the build, so translators can work in stages.
-- **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose. Enable it, and add a custom lint or static-analysis rule that rejects string literals in Compose text and semantics.
+- **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose, so `checkRepository` also rejects string literals in Compose text and semantics.
 - **Pseudolocales:** debug builds enable `en-XA` (long, accented text) and `ar-XB` (right to left). Run screen tests in both to catch truncation, concatenated sentences, and mirrored-layout bugs before real translations exist.
 - **Locale independence:** run the conformance suite under a Turkish and an Arabic default locale as well as English. Every vector must give the same result.
 
@@ -48,7 +48,7 @@ Most blocking review findings answer one of these questions, and fixes for findi
 
 ## Shared failure tests
 
-The app scaffold and the first code in each area ship these suites, so that every later implementation joins an existing table instead of starting its own:
+The first code in each area ships these suites, so that every later implementation joins an existing table instead of starting its own:
 
 - **Connectors:** replace each reply of a healthy sync in turn with an error status, an empty or malformed body, an error inside a `200`, and a dropped connection, then run healthy syncs. Every message arrives once, with the same ID. Cover expired sync positions and messages deleted before they are read. Core's [connector-contract.test.js](https://github.com/Pushin-Mail/core/blob/main/test/connector-contract.test.js) is the model.
 - **Storage and alerts:** fail or kill the process between every pair of writes, and overlap workers. Pending chats survive in order, and one outage gives one alert and one recovery.
@@ -60,7 +60,7 @@ Mocks written from documentation repeat its mistakes. Before building on an exte
 
 ## Three-layer verification
 
-1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold, including an automated zero-comment check, a docs check that also runs on docs-only PRs, and offline Room/SQLCipher, connector, AI-port, and conformance tests). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
+1. **Layer 1 — Deterministic gates:** `./gradlew verifyOffline` runs every offline gate locally, and CI runs the same task on every PR, including docs-only ones. Test JVMs route sockets to a closed local port, so a test that needs the network fails. For docs and governance-only changes, `./gradlew checkRepository` is enough.
 2. **Layer 2 — Clean-context review:** Independent read-only pass against [REVIEW.md](../../REVIEW.md) (creator != reviewer), confirming the **risk tier**, invariants, and doc accuracy.
 3. **Layer 3 — Human review:** Maintainer reviews the **evidence packet** ([CONTRIBUTING.md](../../CONTRIBUTING.md)), **risk tier**, and design trade-offs (Tier 2 requires `@HaHaBlah` approval and an explicit rollback plan).
 

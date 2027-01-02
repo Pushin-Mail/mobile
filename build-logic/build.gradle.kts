@@ -1,0 +1,26 @@
+plugins {
+    `kotlin-dsl`
+}
+
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+dependencies {
+    implementation(libs.gson)
+    implementation(libs.snakeyaml.engine)
+    testImplementation(libs.junit)
+}
+
+gradlePlugin {
+    plugins {
+        create("repositoryChecks") {
+            id = "pushinmail.repository-checks"
+            implementationClass = "io.github.pushinmail.build.RepositoryChecksPlugin"
+        }
+        create("moduleChecks") {
+            id = "pushinmail.module-checks"
+            implementationClass = "io.github.pushinmail.build.ModuleChecksPlugin"
+        }
+    }
+}

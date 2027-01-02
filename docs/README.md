@@ -21,4 +21,4 @@ Internal docs preserve architectural decisions, trust boundaries, invariants, an
 
 ### Runbooks
 
-Maintainer setup, signing/release, rollback, and **live** **canary** runbooks will live under `docs/operations/` once the app build toolchain is scaffolded.
+Maintainer setup, signing/release, rollback, and **live** **canary** runbooks will live under `docs/operations/` before the first release.

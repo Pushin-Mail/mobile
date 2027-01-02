@@ -11,6 +11,20 @@
 /opencode.json @HaHaBlah
 /.gitignore @HaHaBlah
 
-# Add Tier 2 mobile app paths here when scaffolded:
-# build/dependency lockfiles, signing configs, OS permission manifests,
-# auth/OAuth, secret storage, and inbound/network trust boundaries.
+/.gitattributes @HaHaBlah
+
+# Tier 2 Build, Dependencies & Pinned Fixtures
+*.gradle.kts @HaHaBlah
+*.lockfile @HaHaBlah
+/gradle.properties @HaHaBlah
+/gradlew @HaHaBlah
+/gradlew.bat @HaHaBlah
+/gradle/ @HaHaBlah
+/build-logic/ @HaHaBlah
+/conformance/ @HaHaBlah
+
+# Tier 2 Permissions, Secret Storage & Trust Boundaries
+AndroidManifest.xml @HaHaBlah
+/app/src/main/res/xml/ @HaHaBlah
+/core-data/ @HaHaBlah
+/connectors/ @HaHaBlah

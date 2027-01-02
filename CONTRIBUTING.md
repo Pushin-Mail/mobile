@@ -4,7 +4,7 @@
 
 1. Create a single-purpose branch off `main` (one logical change per PR; keep unrelated refactors separate).
 2. Confirm the change fits the **official-API scope** in [01_architecture.md#official-api-scope](docs/internals/01_architecture.md#official-api-scope).
-3. Run the repository's local checks until **green** (lint, static/type checks, and **offline** tests once scaffolded; Markdown relative links/anchors and JSON/YAML syntax for docs/governance PRs).
+3. Run `./gradlew verifyOffline` until **green** (`./gradlew checkRepository` for docs/governance PRs).
 4. Run an independent **clean-context review** against [REVIEW.md](REVIEW.md) using [Conventional Comments](https://conventionalcomments.org/) (`issue`, `suggestion`, `nitpick` capped at 3, `question`), and resolve every `issue (blocking)`.
 5. Fill out [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) with the **risk tier** ([REVIEW.md#risk-tiers](REVIEW.md#risk-tiers)), an **evidence packet**, and — for Tier 2 paths — an explicit rollback plan and `@HaHaBlah` approval.
 
@@ -36,7 +36,7 @@ Persist pending chat burst entries across process death before scheduling a defe
 
 - Testing rules and review layers live in [02_testing-and-review.md](docs/internals/02_testing-and-review.md).
 - Cross-repo boundaries, OS port mapping, and Doze constraints live in [01_architecture.md](docs/internals/01_architecture.md).
-- Build, lint, and local device runbooks will be added under `docs/operations/` when the app scaffold lands.
+- Build commands live in [README.md](README.md#build); device and release runbooks will be added under `docs/operations/`.
 
 ## Security & Secrets
 
