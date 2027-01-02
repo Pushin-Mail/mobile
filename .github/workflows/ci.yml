@@ -54,7 +54,7 @@ jobs:
           java-version: 21
           cache: gradle
           cache-dependency-path: |
-            **/gradle.lockfile
+            **/*gradle.lockfile
             gradle/libs.versions.toml
             .github/workflows/ci.yml
       - name: Allow hardware acceleration
@@ -71,3 +71,5 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           script: ./gradlew :core-data:connectedDebugAndroidTest --console=plain
+      - name: Check that tests ran
+        run: grep -rqE --include='*.xml' '<testsuites? [^>]*tests="[1-9]' core-data/build/outputs/androidTest-results
