@@ -211,6 +211,18 @@ class AlertScreenTest {
     }
 
     @Test
+    fun `a muted alert shows its saved start without asking the server`() {
+        val source = runBlocking { PairedServers(database, vault) { TEST_NOW }.connectForPush() }
+        runBlocking { AlertRepository(database).recordSuppressed(testAlert("al_1", source = source), "device_thread_muted") }
+        screen.openedAlert = AlertKey(source, "al_1")
+        show()
+        waitFor("alert_shortened")
+        compose.onNodeWithTag("alert_body").assertTextEquals("Body al_1")
+        runBlocking { container.loadFullText(AlertKey(source, "al_1")) }
+        assertEquals(0, core.requests.size)
+    }
+
+    @Test
     fun `an alert whose server is removed while open says so and can be left`() {
         save(testAlert("a", source = "server"))
         screen.openedAlert = AlertKey("server", "a")

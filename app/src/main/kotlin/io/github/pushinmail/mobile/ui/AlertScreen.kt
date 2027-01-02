@@ -54,13 +54,13 @@ fun AlertRoute(
     sourceLabel: String?,
     actions: HomeActions
 ) {
-    val savedFlow = remember(database) {
+    val savedFlow = remember(database, opened) {
         AlertRepository(database).observe(opened.sourceId, opened.alertId).map(::SavedAlert)
     }
     val saved by savedFlow.collectAsStateWithLifecycle(initialValue = null)
     var attempt by remember { mutableIntStateOf(0) }
-    var loadFailed by remember(attempt) { mutableStateOf(false) }
-    LaunchedEffect(attempt) { loadFailed = !container.loadFullText(opened) }
+    var loadFailed by remember(opened, attempt) { mutableStateOf(false) }
+    LaunchedEffect(opened, attempt) { loadFailed = !container.loadFullText(opened) }
 
     BackHandler(onBack = actions.closeAlert)
     val title = stringResource(R.string.alert_screen_title)

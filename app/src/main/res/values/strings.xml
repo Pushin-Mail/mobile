@@ -27,7 +27,7 @@
     <string name="alert_back">Back to alerts</string>
     <string name="alert_summary_label">Summary</string>
     <string name="alert_loading">Loading the full message…</string>
-    <string name="alert_load_failed">The full message couldn\'t be loaded from your server. Check your connection, then try again.</string>
+    <string name="alert_load_failed">The full message couldn\'t be loaded from your server. Check your connection and that the server is still connected to this phone, then try again.</string>
     <string name="alert_load_again">Try again</string>
     <string name="alert_shortened">You muted this sender or thread, so only the start of this message was kept.</string>
     <string name="alert_gone">This alert is no longer on this phone.</string>

@@ -109,7 +109,9 @@ class AppContainer(
         try {
             val database = open() ?: return@async false
             val alerts = AlertRepository(database)
-            alerts.find(key.sourceId, key.alertId)?.let { serverFeed(database).loadFullText(it) }
+            alerts.find(key.sourceId, key.alertId)
+                ?.takeIf { it.suppressionCode == null }
+                ?.let { serverFeed(database).loadFullText(it) }
             alerts.find(key.sourceId, key.alertId)?.bodyText != null
         } catch (error: CancellationException) {
             throw error
