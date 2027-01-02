@@ -16,6 +16,7 @@ sealed interface NtfyEvent {
 }
 
 fun parseNtfyEvent(text: String): NtfyEvent? {
+    if (text.length > MAX_EVENT_LENGTH) return null
     val fields = parseJsonObject(text) ?: return null
     return when (fields.string("event")) {
         "open" -> NtfyEvent.Opened
@@ -40,4 +41,5 @@ private fun bodyOf(message: String, encoding: String?): ByteArray = try {
     ByteArray(0)
 }
 
+private const val MAX_EVENT_LENGTH = 64 * 1024
 private val messageIdPattern = Regex("[A-Za-z0-9_-]{1,64}")

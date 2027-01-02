@@ -22,7 +22,7 @@ class UnifiedPushTransport(private val context: Context) : DistributorTransport 
         chosen = distributor
         if (distributor == previous) return false
         if (distributor == null) UnifiedPush.removeDistributor(context) else UnifiedPush.saveDistributor(context, distributor)
-        return previous != null
+        return true
     }
 
     override suspend fun serve(sourceIds: Set<String>) {

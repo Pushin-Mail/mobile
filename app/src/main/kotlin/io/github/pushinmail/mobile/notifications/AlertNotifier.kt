@@ -41,17 +41,18 @@ class AlertNotifier(private val context: Context) : AlertPoster {
     override fun replace(shown: AlertEntity, alert: AlertEntity?, channel: AlertChannel) = synchronized(groupUpdates) {
         val placement = placementOf(shown)
         if (placement.tag in childrenIn(placement.group)) {
-            if (alert != null) post(alert, channel, isSilent = true)
-            if (alert == null || placementOf(alert).tag != placement.tag) dismiss(placement)
+            val isMoving = alert == null || placementOf(alert).tag != placement.tag
+            if (isMoving) dismiss(placement)
+            if (alert != null) post(alert, channel, isSilent = true, replaced = placement.tag)
         }
     }
 
-    private fun post(alert: AlertEntity, channel: AlertChannel, isSilent: Boolean): PostResult = synchronized(groupUpdates) {
+    private fun post(alert: AlertEntity, channel: AlertChannel, isSilent: Boolean, replaced: String? = null): PostResult = synchronized(groupUpdates) {
         if (isBlocked()) return@synchronized PostResult.BLOCKED
         val visibleChannel = if (channel == AlertChannel.BACKGROUND_SYNC) AlertChannel.QUIET else channel
         val placement = placementOf(alert)
         system.notify(placement.tag, ALERT_ID, alertNotification(alert, visibleChannel, placement, isSilent))
-        val others = childrenIn(placement.group) - placement.tag
+        val others = childrenIn(placement.group) - setOfNotNull(placement.tag, replaced)
         if (others.isNotEmpty()) {
             system.notify(placement.group, SUMMARY_ID, summaryNotification(alert, visibleChannel, placement, others.size + 1))
         }

@@ -45,14 +45,19 @@ class PushSystem(private val context: Context, private val container: AppContain
 
     fun onDistributorLost(sourceId: String) = handle { coordinator.onDistributorLost(sourceId) }
 
-    fun onDistributorMessage(sourceId: String, message: ByteArray) = handle {
-        try {
-            context.keepingAwake { receive(sourceId, message) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            enqueueServerCheck(context, sourceId)
-            throw error
+    fun onDistributorMessage(sourceId: String, message: ByteArray) {
+        val awake = context.stayAwake()
+        handle {
+            try {
+                receive(sourceId, message)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                enqueueServerCheck(context, sourceId)
+                throw error
+            } finally {
+                awake.close()
+            }
         }
     }
 
@@ -74,7 +79,7 @@ class PushSystem(private val context: Context, private val container: AppContain
         val database = container.open() ?: return SyncResult.TRY_LATER
         val result = endpoints(database).sync(sourceId)
         if (result == SyncResult.CHANGED) enqueueServerCheck(context, sourceId)
-        coordinator.refresh()
+        coordinator.afterSync(sourceId, result)
         return result
     }
 

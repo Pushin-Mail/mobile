@@ -84,7 +84,7 @@ class PushCoordinatorTest {
     private suspend fun registered(source: String) =
         servers.readSecret(source, ServerSecret.REGISTERED_ENDPOINT)?.revealText()
 
-    private suspend fun sync(source: String): SyncResult = endpoints.sync(source).also { coordinator.refresh() }
+    private suspend fun sync(source: String): SyncResult = endpoints.sync(source).also { coordinator.afterSync(source, it) }
 
     private suspend fun connectThroughApp(): String {
         val source = servers.connectForPush()
@@ -155,6 +155,7 @@ class PushCoordinatorTest {
         assertEquals(SyncResult.TRY_LATER, sync(source))
         assertNull(registered(source))
         assertEquals(setOf(source), socket.served)
+        assertEquals("a failed update waits for its own retry", 1, syncs.size)
 
         core.beforeReply = {}
         coordinator.onDistributorLost(source)
@@ -170,10 +171,34 @@ class PushCoordinatorTest {
         assertEquals(emptyList<String>(), syncs)
         coordinator.onEndpoint(source, APP_ENDPOINT)
         core.queuedStatuses += 400
-        assertEquals(SyncResult.REFUSED, sync(source))
+        assertEquals(SyncResult.CHANGED, sync(source))
+        assertEquals(TEST_TOPIC, registered(source))
         assertEquals(setOf(source), socket.served)
         val logs = ShadowLog.getLogsForTag(LOG_TAG).joinToString { it.msg }
         assertEquals(false, logs.contains("upBBBB"))
+
+        coordinator.onEndpoint(source, APP_ENDPOINT)
+        syncs.clear()
+        core.queuedStatuses += listOf(400, 400)
+        assertEquals(SyncResult.REFUSED, sync(source))
+        assertEquals(emptyList<String>(), syncs)
+    }
+
+    @Test
+    fun `an update that ends after the server is removed or paired again saves nothing`() = runTest {
+        val source = servers.connectForPush()
+        coordinator.onEndpoint(source, APP_ENDPOINT)
+        core.beforeReply = {
+            database.pairedServers().markNeedsPairing(source, TEST_DEVICE_ID)
+            servers.connectForPush(device = "dev_new")
+        }
+        assertEquals(SyncResult.UNCHANGED, endpoints.sync(source))
+        assertEquals(TEST_TOPIC, registered(source))
+
+        coordinator.onEndpoint(source, APP_ENDPOINT)
+        core.beforeReply = { servers.remove(source) }
+        assertEquals(SyncResult.UNCHANGED, endpoints.sync(source))
+        assertEquals(emptySet<Any>(), vault.saved.keys)
     }
 
     @Test

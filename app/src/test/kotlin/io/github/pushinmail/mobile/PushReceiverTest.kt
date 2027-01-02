@@ -194,6 +194,18 @@ class PushReceiverTest {
     }
 
     @Test
+    fun `replacing a general alert leaves no group summary behind`() = runBlocking<Unit> {
+        val source = servers.connectForPush()
+        core.queuedStatuses += 500
+        receiver.receive(source, sealedPush(wakeupPayload("al_1", conversation = "thread")))
+        val full = alertPayload("al_1").copy(conversationId = "thread", groupKey = "thread", collapseId = "thread")
+        receiver.receive(source, sealedPush(full))
+        assertEquals(listOf("Title al_1"), system.activeNotifications.map {
+            it.notification.extras.getCharSequence("android.title").toString()
+        })
+    }
+
+    @Test
     fun `a dismissed general alert does not come back when its text loads`() = runBlocking<Unit> {
         val source = servers.connectForPush()
         core.queuedStatuses += 500

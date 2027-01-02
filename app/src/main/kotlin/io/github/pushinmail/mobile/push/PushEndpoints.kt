@@ -5,7 +5,6 @@ import io.github.pushinmail.mobile.LOG_TAG
 import io.github.pushinmail.mobile.connectors.companion.CompanionClient
 import io.github.pushinmail.mobile.connectors.companion.CompanionFailure
 import io.github.pushinmail.mobile.connectors.companion.CompanionResult
-import io.github.pushinmail.mobile.data.secrets.SecretValue
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.ServerSecret
 import io.github.pushinmail.mobile.data.storage.ServerStatus
@@ -33,13 +32,19 @@ class PushEndpoints(
         val result = feed.call(server) { companion.replacePushEndpoint(it, endpoint) }
         return when (result) {
             is CompanionResult.Success -> {
-                if (servers.find(sourceId)?.deviceId != server.deviceId) return SyncResult.UNCHANGED
-                servers.saveSecret(sourceId, ServerSecret.REGISTERED_ENDPOINT, SecretValue.ofText(endpoint))
-                SyncResult.CHANGED
+                val isSaved = servers.savePushAddress(server, ServerSecret.REGISTERED_ENDPOINT, endpoint)
+                if (isSaved) SyncResult.CHANGED else SyncResult.UNCHANGED
             }
             is CompanionResult.Failure -> {
                 Log.w(LOG_TAG, "Could not update the push address: ${result.reason}")
-                if (result.reason == CompanionFailure.REJECTED) SyncResult.REFUSED else SyncResult.TRY_LATER
+                when {
+                    result.reason != CompanionFailure.REJECTED -> SyncResult.TRY_LATER
+                    endpoint != read(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT) -> SyncResult.REFUSED
+                    else -> {
+                        servers.deleteSecret(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT)
+                        sync(sourceId)
+                    }
+                }
             }
         }
     }

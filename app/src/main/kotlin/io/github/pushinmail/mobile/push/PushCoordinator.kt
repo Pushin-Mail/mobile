@@ -4,7 +4,6 @@ import android.util.Log
 import io.github.pushinmail.mobile.LOG_TAG
 import io.github.pushinmail.mobile.connectors.PushTransport
 import io.github.pushinmail.mobile.connectors.companion.isHttpsAddress
-import io.github.pushinmail.mobile.data.secrets.SecretValue
 import io.github.pushinmail.mobile.data.storage.AppSettings
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.ServerSecret
@@ -47,17 +46,18 @@ class PushCoordinator(
         apply(parts)
     }
 
-    suspend fun refresh() = changes.withLock { open()?.let { apply(it) } }
+    suspend fun afterSync(sourceId: String, result: SyncResult) = changes.withLock {
+        val hasFailed = result == SyncResult.TRY_LATER || result == SyncResult.REFUSED
+        open()?.let { apply(it, alreadyTried = sourceId.takeIf { hasFailed }) }
+    }
 
     suspend fun onEndpoint(sourceId: String, endpoint: String) = changes.withLock {
         val parts = open() ?: return@withLock
+        val server = parts.servers.find(sourceId)
         when {
-            parts.servers.find(sourceId)?.status != ServerStatus.CONNECTED -> distributor.drop(sourceId)
+            server?.status != ServerStatus.CONNECTED -> distributor.drop(sourceId)
             !isHttpsAddress(endpoint) -> Log.w(LOG_TAG, "The push app's address does not use HTTPS")
-            else -> {
-                parts.servers.saveSecret(sourceId, ServerSecret.DISTRIBUTOR_ENDPOINT, SecretValue.ofText(endpoint))
-                apply(parts)
-            }
+            parts.servers.savePushAddress(server, ServerSecret.DISTRIBUTOR_ENDPOINT, endpoint) -> apply(parts)
         }
     }
 
@@ -69,9 +69,9 @@ class PushCoordinator(
 
     suspend fun forget(sourceId: String) = changes.withLock { distributor.drop(sourceId) }
 
-    private suspend fun apply(parts: PushParts) {
+    private suspend fun apply(parts: PushParts, alreadyTried: String? = null) {
         val connected = parts.servers.all().filter { it.status == ServerStatus.CONNECTED }.map { it.sourceId }
-        connected.filter { parts.endpoints.needsSync(it) }.forEach(scheduleSync)
+        connected.filter { it != alreadyTried && parts.endpoints.needsSync(it) }.forEach(scheduleSync)
         val (onSocket, onDistributor) = connected.partition { parts.endpoints.needsSocket(it) }
         distributed.value = onDistributor.toSet()
         socket.serve(onSocket.toSet())

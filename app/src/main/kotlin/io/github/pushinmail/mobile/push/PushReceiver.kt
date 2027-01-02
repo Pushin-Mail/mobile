@@ -8,6 +8,7 @@ import io.github.pushinmail.mobile.data.storage.PairedServerEntity
 import io.github.pushinmail.mobile.data.storage.PairedServers
 import io.github.pushinmail.mobile.data.storage.ServerSecret
 import io.github.pushinmail.mobile.data.storage.ServerStatus
+import io.github.pushinmail.mobile.domain.COMPANION_MAX_FRAME_BYTES
 import io.github.pushinmail.mobile.domain.CompanionFrameCodec
 import io.github.pushinmail.mobile.domain.CompanionFrameResult
 import io.github.pushinmail.mobile.domain.CompanionPayload
@@ -27,6 +28,7 @@ class PushReceiver(
     suspend fun receive(sourceId: String, message: ByteArray) {
         val server = servers.find(sourceId)?.takeIf { it.status == ServerStatus.CONNECTED } ?: return ignore("NOT_PAIRED")
         val key = servers.readSecret(sourceId, ServerSecret.E2EE_KEY)?.reveal() ?: return ignore("NO_KEY")
+        if (message.size > COMPANION_MAX_FRAME_BYTES) return ignore("FRAME_TOO_LARGE")
         when (val result = codec.open(message.decodeToString(), server.deviceId, key)) {
             is CompanionFrameResult.Rejected -> ignore(result.reason.name)
             is CompanionFrameResult.Opened -> accept(server, result.payload)

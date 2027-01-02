@@ -29,13 +29,15 @@ internal fun labelOf(context: Context, packageName: String): String = try {
 
 internal fun defaultNetwork(context: Context): Flow<Network?> = callbackFlow {
     val manager = context.getSystemService(ConnectivityManager::class.java)
+    var current: Network? = null
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            current = network
             trySend(network)
         }
 
         override fun onLost(network: Network) {
-            trySend(null)
+            if (network == current) trySend(null)
         }
     }
     trySend(null)
@@ -43,15 +45,11 @@ internal fun defaultNetwork(context: Context): Flow<Network?> = callbackFlow {
     awaitClose { manager.unregisterNetworkCallback(callback) }
 }.distinctUntilChanged()
 
-internal suspend fun Context.keepingAwake(work: suspend () -> Unit) {
+internal fun Context.stayAwake(): AutoCloseable {
     val lock = getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PushinMail:push")
     lock.acquire(MAX_AWAKE_MS)
-    try {
-        work()
-    } finally {
-        if (lock.isHeld) lock.release()
-    }
+    return AutoCloseable { if (lock.isHeld) lock.release() }
 }
 
 fun isBatteryRestricted(context: Context): Boolean =

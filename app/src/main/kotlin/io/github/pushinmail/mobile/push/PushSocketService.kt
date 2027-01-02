@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import io.github.pushinmail.mobile.LOG_TAG
 import io.github.pushinmail.mobile.PushinMailApplication
+import io.github.pushinmail.mobile.StorageState
 import io.github.pushinmail.mobile.data.secrets.describeSafely
 import io.github.pushinmail.mobile.notifications.SYNC_NOTIFICATION_ID
 import io.github.pushinmail.mobile.notifications.backgroundSyncNotification
@@ -20,6 +21,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 
@@ -30,6 +32,10 @@ class PushSocketService : Service() {
     override fun onCreate() {
         super.onCreate()
         push.socket.isRunning = true
+        scope.launch {
+            (application as PushinMailApplication).container.storage.first { it is StorageState.Failed }
+            stop()
+        }
         scope.launch {
             combine(push.socket.sourceIds.filterNotNull(), defaultNetwork(this@PushSocketService), ::Pair)
                 .collectLatest { (sourceIds, network) ->
@@ -70,7 +76,7 @@ class PushSocketService : Service() {
 
     private suspend fun listenTo(sourceIds: Set<String>) = supervisorScope {
         sourceIds.forEach { sourceId ->
-            launch(Dispatchers.Default) { push.listener.listen(sourceId) { work -> keepingAwake(work) } }
+            launch(Dispatchers.Default) { push.listener.listen(sourceId) { work -> stayAwake().use { work() } } }
         }
     }
 
