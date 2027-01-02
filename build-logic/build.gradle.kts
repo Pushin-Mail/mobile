@@ -24,6 +24,10 @@ gradlePlugin {
             id = "pushinmail.repository-checks"
             implementationClass = "io.github.pushinmail.checks.RepositoryChecksPlugin"
         }
+        create("offlineRobolectric") {
+            id = "pushinmail.offline-robolectric"
+            implementationClass = "io.github.pushinmail.checks.OfflineRobolectricPlugin"
+        }
         create("moduleChecks") {
             id = "pushinmail.module-checks"
             implementationClass = "io.github.pushinmail.checks.ModuleChecksPlugin"
