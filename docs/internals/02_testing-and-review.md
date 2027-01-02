@@ -12,17 +12,18 @@ Rules for **offline** tests, three-layer verification, **clean-context review**,
 
 `conformance/*.json` is copied byte-for-byte from `@pushin-mail/core` and SHA-256 pinned in `conformance/conformance-version.json` so offline CI and F-Droid builds need neither submodules nor network access.
 
-- `:core-domain` pure-JVM tests load root `conformance/` directly and verify every file's SHA-256 digest against `conformance-version.json`. `.gitattributes` turns off line-ending conversion for these files, so every checkout holds the bytes Git stores. Compute pins from those bytes (`git show HEAD:conformance/rules.json | sha256sum`).
+- `:core-domain` pure-JVM tests load root `conformance/` directly and verify every file's SHA-256 digest against `conformance-version.json`. Every suite in `manifest.json` needs a runner, and every runner rejects a section it does not know, so new vectors cannot be skipped silently. `.gitattributes` turns off line-ending conversion for these files, so every checkout holds the bytes Git stores. Compute pins from those bytes (`git show HEAD:conformance/rules.json | sha256sum`).
 - Re-sync fixtures whenever `@pushin-mail/core` changes deterministic rules, buffering, prompt compilation, notification formatting, E2EE framing, or the email provider catalog (`email-providers.json`), and keep every vector **green** offline. Before merging a fixture re-sync PR, confirm that `coreCommit` in `conformance-version.json` is reachable from `Pushin-Mail/core` `main`.
 
 ## Localization gates
 
-`./gradlew verifyOffline` runs the first two offline in CI. The pseudolocale and locale-independence gates arrive with the first screen tests and the domain port:
+`./gradlew verifyOffline` runs all of these offline in CI except pseudolocales, which arrive with the first screen tests:
 
 - **Catalog parity:** every translation uses the same placeholders and types as the default strings, has no keys the default lacks, and covers its language's plural categories. Missing translations fall back to English and do not fail the build, so translators can work in stages.
 - **Hardcoded text:** Android Lint's `HardcodedText` checks resource files only and never sees `Text("...")` in Compose, so `checkRepository` also rejects string literals inside `Text(...)` and in named text and semantics arguments. It matches patterns rather than types, so text passed through a variable still needs review.
 - **Pseudolocales:** debug builds enable `en-XA` (long, accented text) and `ar-XB` (right to left). Run screen tests in both to catch truncation, concatenated sentences, and mirrored-layout bugs before real translations exist.
-- **Locale independence:** run the conformance suite under a Turkish and an Arabic default locale as well as English. Every vector must give the same result.
+- **Locale independence:** the conformance suite runs under a Turkish and an Arabic default locale as well as English. Every vector must give the same result.
+- **Regex engine independence:** user `/regex/` rules follow JavaScript, but Android matches with ICU and CI with the JVM. ICU treats `\b`, `\d`, and `\w` as Unicode and rejects a bare `}` and unbounded lookbehind. [`JsRegex.kt`](../../core-domain/src/main/kotlin/io/github/pushinmail/mobile/domain/JsRegex.kt) therefore emits only constructs both engines treat alike; repeats inside a lookbehind stop at 255, `Script_Extensions` matches as `Script`, a backreference to an unmatched group fails instead of matching nothing, and ignoring case follows Unicode folding. Its cases sit in `core-domain/src/testShared` so a device test can run the same table.
 
 ## Fixture mode and agent-driven UI checks
 
