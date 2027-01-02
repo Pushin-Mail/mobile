@@ -4,6 +4,7 @@ internal const val MAX_REGEX_INPUT_LENGTH: Int = 8_192
 
 private const val JS_SPACE_CLASS_CHARS =
     " \\t\\n\\r\\u000B\\u000C\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
+private const val JS_ANY_CHARACTER = "[\\s\\S]"
 private const val JS_DOT_WITHOUT_S = "[^\\r\\n\\u2028\\u2029]"
 private const val JS_MULTILINE_START = "(?:(?<=\\r|\\n|\\u2028|\\u2029)|\\A)"
 private const val JS_MULTILINE_END = "(?=\\r|\\n|\\u2028|\\u2029|\\z)"
@@ -16,7 +17,7 @@ internal data class CompiledJsRegex(val regex: Regex, val sticky: Boolean) {
         val bounded = if (input.length > MAX_REGEX_INPUT_LENGTH) input.substring(0, MAX_REGEX_INPUT_LENGTH) else input
         return try {
             if (sticky) regex.matchAt(bounded, 0) != null else regex.containsMatchIn(bounded)
-        } catch (_: StackOverflowError) {
+        } catch (_: Error) {
             false
         }
     }
@@ -51,7 +52,6 @@ internal fun translateJsRegex(body: String, flags: String): TranslatedJsRegex? {
     val pattern = if (ignoreCase && unicodeMode) "(?u)$translatedBody" else translatedBody
     val options = buildSet {
         if (ignoreCase) add(RegexOption.IGNORE_CASE)
-        if (dotAll) add(RegexOption.DOT_MATCHES_ALL)
     }
     return TranslatedJsRegex(pattern, options, sticky)
 }
@@ -84,7 +84,7 @@ private class JsRegexTranslator(
                     pos++
                 }
                 '.' -> {
-                    out.append(if (dotAll) "." else JS_DOT_WITHOUT_S)
+                    out.append(if (dotAll) JS_ANY_CHARACTER else JS_DOT_WITHOUT_S)
                     pos++
                 }
                 '*', '+', '?' -> {
