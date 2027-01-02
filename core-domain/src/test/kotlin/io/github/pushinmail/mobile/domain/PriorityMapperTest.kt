@@ -14,7 +14,7 @@ class PriorityMapperTest {
 
     @Test
     fun `maps every priority and override combination`() {
-        val urgent = listOf(AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.CRITICAL)
+        val urgent = listOf(AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.URGENT, AlertChannel.CRITICAL)
         (0..3).forEach { priority ->
             assertEquals(urgent[priority], channel(priority))
             assertEquals(AlertChannel.CRITICAL, channel(priority, override = true))

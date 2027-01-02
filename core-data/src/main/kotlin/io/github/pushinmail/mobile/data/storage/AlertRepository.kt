@@ -60,6 +60,8 @@ class AlertRepository(private val database: PushinMailDatabase) {
 
     suspend fun find(sourceId: String, alertId: String): AlertEntity? = alerts.find(sourceId, alertId)
 
+    fun observe(sourceId: String, alertId: String): Flow<AlertEntity?> = alerts.observe(sourceId, alertId)
+
     fun observeDelivered(limit: Int = 100): Flow<List<AlertEntity>> = alerts.observeDelivered(limit)
 
     suspend fun findUnnotified(since: Long): List<AlertEntity> = alerts.findUnnotified(since)

@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import io.github.pushinmail.mobile.data.storage.AppSettings
@@ -21,6 +22,7 @@ import io.github.pushinmail.mobile.data.storage.SettingsRepository
 import io.github.pushinmail.mobile.notifications.AlertKey
 import io.github.pushinmail.mobile.notifications.alertKeyFrom
 import io.github.pushinmail.mobile.notifications.createAlertChannels
+import io.github.pushinmail.mobile.notifications.openMessageApp
 import io.github.pushinmail.mobile.push.PushApp
 import io.github.pushinmail.mobile.push.isBatteryRestricted
 import io.github.pushinmail.mobile.push.openBatterySettings
@@ -30,14 +32,22 @@ import io.github.pushinmail.mobile.ui.HomeRoute
 import io.github.pushinmail.mobile.ui.PairingStep
 import kotlinx.coroutines.launch
 
-class MainScreenState : ViewModel() {
+private const val OPENED_ALERT = "opened_alert"
+
+class MainScreenState(private val saved: SavedStateHandle) : ViewModel() {
+    private var opened by mutableStateOf(saved.get<ArrayList<String>>(OPENED_ALERT)?.let { (source, alert) -> AlertKey(source, alert) })
     var unlocked by mutableStateOf(false)
     var notificationsBlocked by mutableStateOf(false)
     var canLock by mutableStateOf(false)
-    var openedAlert by mutableStateOf<AlertKey?>(null)
     var pushApps by mutableStateOf(emptyList<PushApp>())
     var batteryRestricted by mutableStateOf(false)
     var pairing by mutableStateOf<PairingStep>(PairingStep.Closed)
+    var openedAlert: AlertKey?
+        get() = opened
+        set(key) {
+            opened = key
+            saved[OPENED_ALERT] = key?.let { arrayListOf(it.sourceId, it.alertId) }
+        }
 }
 
 class MainActivity : AppCompatActivity() {
@@ -92,13 +102,12 @@ class MainActivity : AppCompatActivity() {
         retryStorage = { container.scope.launch { container.resumeWork() } },
         connectServer = pairing::start,
         refreshServer = { sourceId -> container.scope.launch { container.refreshServer(sourceId) } },
-        removeServer = { sourceId ->
-            if (screen.openedAlert?.sourceId == sourceId) screen.openedAlert = null
-            container.scope.launch { container.unpair(sourceId) }
-        },
+        removeServer = { sourceId -> container.scope.launch { container.unpair(sourceId) } },
         choosePushApp = { choice -> updateSettings { it.copy(pushDistributor = choice) } },
         allowBackground = { openBatterySettings(this) },
         openAlert = { screen.openedAlert = it },
+        closeAlert = { screen.openedAlert = null },
+        openMessageApp = { openMessageApp(this, it.provider, it.sourceKind) },
         eraseStorage = { container.scope.launch { container.eraseUnreadableData() } },
         sendTestAlerts = testAlerts?.let { send ->
             {

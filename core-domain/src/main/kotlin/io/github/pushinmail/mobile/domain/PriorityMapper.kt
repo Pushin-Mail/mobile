@@ -20,7 +20,7 @@ public data class PrioritySignal(
 @Serializable
 public data class PriorityMapping(
     val urgentByPriority: List<AlertChannel> =
-        listOf(AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.CRITICAL),
+        listOf(AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.URGENT, AlertChannel.CRITICAL),
     val urgentWithQuietHoursOverride: AlertChannel = AlertChannel.CRITICAL,
     val notUrgent: AlertChannel = AlertChannel.QUIET,
     val urgentByCategory: Map<String, AlertChannel> = emptyMap()

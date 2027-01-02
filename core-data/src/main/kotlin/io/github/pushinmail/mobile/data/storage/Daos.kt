@@ -70,6 +70,9 @@ interface AlertDao {
     @Query("SELECT * FROM alerts WHERE source_id = :sourceId AND alert_id = :alertId")
     suspend fun find(sourceId: String, alertId: String): AlertEntity?
 
+    @Query("SELECT * FROM alerts WHERE source_id = :sourceId AND alert_id = :alertId")
+    fun observe(sourceId: String, alertId: String): Flow<AlertEntity?>
+
     @Query("SELECT * FROM alerts WHERE suppression_code IS NULL ORDER BY received_at DESC, rowid DESC LIMIT :limit")
     fun observeDelivered(limit: Int): Flow<List<AlertEntity>>
 

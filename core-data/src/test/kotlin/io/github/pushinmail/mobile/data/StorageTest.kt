@@ -15,7 +15,10 @@ import io.github.pushinmail.mobile.data.storage.PushinMailDatabase
 import io.github.pushinmail.mobile.data.storage.Retention
 import io.github.pushinmail.mobile.data.storage.RoomConversationBufferStorage
 import io.github.pushinmail.mobile.data.storage.SeenMessages
+import io.github.pushinmail.mobile.data.storage.SettingsEntity
 import io.github.pushinmail.mobile.data.storage.SettingsRepository
+import io.github.pushinmail.mobile.domain.AlertChannel
+import io.github.pushinmail.mobile.domain.PriorityMapping
 import io.github.pushinmail.mobile.data.storage.SourceEntity
 import io.github.pushinmail.mobile.data.storage.SourceKind
 import io.github.pushinmail.mobile.data.storage.SourceRepository
@@ -327,6 +330,40 @@ class StorageTest {
         }
         assertEquals(1, keystore.usedSpecs.distinct().size)
         assertFalse(settings.export().contains("synthetic-token-value"))
+    }
+
+    @Test
+    fun `a saved earlier default mapping follows the new default and a changed one is kept`() = runTest {
+        val settings = SettingsRepository(database)
+        fun mapping(vararg channels: String) = channels.joinToString(",", "[", "]") { "\"$it\"" }
+        suspend fun saveEarlier(channels: String) = database.settings().save(
+            SettingsEntity(
+                1,
+                """{"retentionDays":7,"priorityMapping":{"urgentByPriority":$channels,""" +
+                    """"urgentWithQuietHoursOverride":"CRITICAL","notUrgent":"QUIET","urgentByCategory":{}}}"""
+            )
+        )
+
+        saveEarlier(mapping("QUIET", "QUIET", "URGENT", "CRITICAL"))
+        assertEquals(PriorityMapping(), settings.load().priorityMapping)
+        settings.update { it.copy(uiLockEnabled = true) }
+        assertEquals(PriorityMapping(), settings.load().priorityMapping)
+        assertEquals(7, settings.load().retentionDays)
+
+        saveEarlier(mapping("QUIET", "QUIET", "QUIET", "CRITICAL"))
+        val changed = PriorityMapping(listOf(AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.CRITICAL))
+        assertEquals(changed, settings.load().priorityMapping)
+        settings.update { it.copy(uiLockEnabled = true) }
+        assertEquals(changed, settings.load().priorityMapping)
+    }
+
+    @Test
+    fun `a mapping chosen after the change is kept even when it equals the earlier default`() = runTest {
+        val settings = SettingsRepository(database)
+        val chosen = PriorityMapping(listOf(AlertChannel.QUIET, AlertChannel.QUIET, AlertChannel.URGENT, AlertChannel.CRITICAL))
+        settings.update { it.copy(customPriorityMapping = chosen) }
+        settings.update { it.copy(uiLockEnabled = true) }
+        assertEquals(chosen, settings.load().priorityMapping)
     }
 
     @Test

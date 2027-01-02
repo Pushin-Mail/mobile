@@ -14,12 +14,14 @@ import io.github.pushinmail.mobile.domain.SenderIdentity
 import io.github.pushinmail.mobile.domain.evaluatePreRules
 import io.github.pushinmail.mobile.notifications.AlertDelivery
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 val testAlerts: (suspend (Context, PushinMailDatabase, AlertDelivery) -> Unit)? = ::sendTestAlerts
 val testAlertsLabel: Int = R.string.test_alerts_action
 
 private const val PHONE = "test-phone"
 private const val SERVER = "test-server"
+private const val NORMAL_ALERT_DELAY_MS = 10_000L
 
 private suspend fun sendTestAlerts(context: Context, database: PushinMailDatabase, delivery: AlertDelivery) {
     val now = System.currentTimeMillis()
@@ -58,6 +60,10 @@ private suspend fun sendTestAlerts(context: Context, database: PushinMailDatabas
     delivery.deliver(second.copy(collapseId = "room-1-second", priority = 3))
     val quiet = alert(SERVER, "email", "report-thread", builds, R.string.test_quiet_title, R.string.test_quiet_text)
     delivery.deliver(quiet.copy(isUrgent = false, priority = 0))
+
+    delay(NORMAL_ALERT_DELAY_MS)
+    val normal = alert(SERVER, "email", "normal-thread", ann, R.string.test_normal_title, R.string.test_normal_text)
+    delivery.deliver(normal.copy(priority = 1))
 }
 
 private suspend fun triageOnPhone(alert: AlertRecord, database: PushinMailDatabase, delivery: AlertDelivery) {
