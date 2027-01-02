@@ -69,6 +69,32 @@ Preserve `groupKey`, `threadId`, and `collapseId` for in-place collapsing, smart
 - **Keystore locked-screen trap:** Background keys (SQLCipher DB key, account OAuth/IMAP credentials, E2EE device keys) must be hardware-backed and available **after first boot unlock**. Keep `setUserAuthenticationRequired(true)` off background keys so locked-screen sync and push decryption keep running; apply `BiometricPrompt` strictly as an optional UI-entry lock.
 - **Degraded-mode resilience:** Retry transient network drops with `WorkManager` exponential backoff. When Stage 2 Cloud AI is unreachable or out of quota, fall back automatically to deterministic rules + Stage 1 local filter (tagged `"Local fallback"`) and fire a single deduplicated **System Health** notification so auth or quota failures stay visible without alert storms.
 
+## Localization
+
+- **Codes below, text in `:app`.** `:core-domain`, `:core-data`, `:connectors`, and `:ai-runtime` return stable codes and structured values (category ID, account health, error code, triage source, suppression reason, priority, `quietHoursOverride`), never display text. `:app` maps them to string resources. Persist the codes in alert history rather than rendered text, so existing entries follow a later language change.
+- **Presets localize by ID.** Starter `PromptProfile` categories show a translated label looked up by category `id`, while the stored label and guidance stay in the original English. `@pushin-mail/core` compares those values to recognize a preset, so saving a translated label would make it count as custom. User-written labels, rules, and message content always render verbatim.
+- **Catalog format.** Use standard Android resources in `:app` (`values/strings.xml`, `values-<locale>/`, `plurals.xml`), which Weblate and Crowdin read directly and KMP Compose Resources can adopt later. Use flat semantic keys, whole sentences with positional arguments (`%1$s`, `%2$d`), `<plurals>` for counts, and `translatable="false"` for brand and protocol names. Since source stays comment-free, translator context lives in the translation platform's string descriptions and the [glossary](./00_glossary.md).
+- **Language-independent logic.** Format displayed text with the user's locale, but use `Locale.ROOT` for anything compared, hashed, stored, or sent. Under Turkish casing or Arabic digits, default-locale formatting breaks rule matching and wire formats, and conformance tests run in English would not notice. Layouts use `start` / `end` so right-to-left languages work.
+
+**Per-app language traps.** Switch languages through `AppCompatDelegate.setApplicationLocales`, which uses `LocaleManager` on Android 13+. On Android 12 and lower:
+
+- The Compose host must extend `AppCompatActivity`; with a plain `ComponentActivity` the setting has no effect. Opt in to `autoStoreLocales` so the choice survives a restart.
+- The Foreground Service, `WorkManager` jobs, and push receivers use the application context, which ignores the chosen language. Resolve notification text through `ContextCompat.getContextForLanguage`.
+
+On every version, channel names are saved when a channel is created. Call `createNotificationChannel` again with the same ID at startup and after a language change; this updates the name without touching the user's sound or importance settings.
+
+**UI language is not AI language.** `responseLanguage` sets the language of the generated `reason` and `summary`: either `"auto"` (the message's own language) or an explicit BCP-47 locale. JSON keys, `account_type` values, and category IDs stay fixed ASCII tokens, and an unset value leaves the prompt identical to the pinned conformance vectors.
+
+## Agent-prepared setup
+
+External AI agents configure Pushin Mail through the planned [`@pushin-mail/core` agent interface](https://github.com/Pushin-Mail/core/blob/main/docs/internals/07_i18n-and-agent-interface.md), not through the phone. Mobile exposes no intent, broadcast, or App Functions surface for agents; its role is to receive a declarative config bundle.
+
+- **Three ways in:** a file the user picks, a config QR code for small bundles, or a paired server whose settings the agent already changed. Server settings stay on the server under the settings-ownership rule above, and importing them as device-local rules is the same explicit copy.
+- **Untrusted until confirmed.** Check the schema version, size, and values, reject unknown keys, and show a readable summary of the changes before anything is saved. Nothing applies without the user's tap, wherever the bundle came from. Call out new outbound notifiers, new AI hosts, and rules that suppress messages, because those can leak or hide mail.
+- **No secrets, no finished accounts.** A bundle carries no credentials, so each account it defines appears as waiting for sign-in. The user completes OAuth or enters an app password on the device, and it goes straight to the OS secret store. Re-importing matches accounts by bundle key and keeps their credentials and sync cursors.
+- **Bundles cannot bypass policy.** Imported settings pass the same checks as manual ones. In particular, a bundle cannot pair built-in Google OAuth with a cloud AI provider, which would break the CASA exemption under [Official-API scope](#official-api-scope).
+- **Pairing stays separate.** The companion pairing QR contains an API token and the E2EE key. It is a different payload type from a config QR, and a person opens and scans it without passing it through an agent.
+
 ## OS port mapping
 
 | Port | Android (v1) | iOS (planned KMP shell) |

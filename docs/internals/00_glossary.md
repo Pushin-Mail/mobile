@@ -17,6 +17,8 @@ Shared vocabulary across Pushin Mail Mobile. Cross-repo boundaries and OS port c
 | `PriorityMapper` | Single config-driven mapper translating `@pushin-mail/core` priorities and `quietHoursOverride` flags onto stable semantic Android notification channels (`critical_alert`, `urgent_alert`, `quiet_alert`, `background_sync`). |
 | UnifiedPush | Open, FOSS Android push specification (`ntfy` / `Sunup`) delivering companion wakeups without Play Services; paired with a built-in E2EE ntfy-compatible WebSocket fallback when no distributor app is installed. |
 | Companion E2EE | AES-256-GCM push payload encryption (AAD `v1:<deviceId>`, per-device key exchanged via QR pairing) ensuring untrusted push relays see only opaque ciphertext, falling back to an encrypted wakeup + `GET /alerts/:id` in companion mode (or body truncation in standalone fan-out) when the serialized wire envelope exceeds 3,800 bytes. |
+| `responseLanguage` | Setting for the language of AI-written `reason` and `summary` text: `"auto"` (follow the message's own language) or an explicit BCP-47 locale. Independent of the UI language. |
+| Config bundle | Versioned, secret-free description of desired rules, quiet hours, `PromptProfile`, AI preferences, sources, and notifiers, often prepared by an external AI agent and applied on mobile only after the user confirms (see [01_architecture.md#agent-prepared-setup](./01_architecture.md#agent-prepared-setup)). |
 
 ## Verification and review
 
@@ -25,6 +27,8 @@ Shared vocabulary across Pushin Mail Mobile. Cross-repo boundaries and OS port c
 | **offline** | Deterministic mocked checks run locally and in CI with zero live network, account, or push-gateway calls. |
 | **live** | Real device or emulator, real OS background scheduler, real AI provider, real transport, and real push delivery. |
 | **synthetic** | Fake domains, payloads, and dummy credentials (`example.com`, `test-token`) used in tests, logs, and examples. |
+| Fixture mode | Debug/test-only build that runs the full app **offline** on fakes and fixed data so agents and tests see the same screens every time; absent from release builds (see [02_testing-and-review.md](./02_testing-and-review.md#fixture-mode-and-agent-driven-ui-checks)). |
+| Pseudolocale | Generated test language (`en-XA`, `ar-XB`) that exposes hardcoded, truncated, or wrongly mirrored text without real translations. |
 | **canary** | Isolated test build wired to disposable test accounts and push channels for **live** verification. |
 | **`green` / `red`** | Binary observable outcome: check passes or positive probe delivers (`green`); check fails or auth/noise/suppression probe rejects or stays silent (`red`). |
 | **risk tier** | Highest modified path tier (`Tier 0`, `Tier 1`, or `Tier 2`) defined in [REVIEW.md#risk-tiers](../../REVIEW.md#risk-tiers). |
