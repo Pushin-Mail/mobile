@@ -23,4 +23,5 @@ sourceSets["test"].resources.srcDir(rootProject.file("conformance"))
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.core)
 }
