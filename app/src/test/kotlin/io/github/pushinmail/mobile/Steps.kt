@@ -11,7 +11,9 @@ class Steps(private val chosen: Int) {
     private var seen = 0
     private var onChosen: (() -> Unit)? = null
     private var isStopping = false
+    @Volatile
     private var other: Thread? = null
+    @Volatile
     private var otherError: Throwable? = null
 
     @get:Synchronized

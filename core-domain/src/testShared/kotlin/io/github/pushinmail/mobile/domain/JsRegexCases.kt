@@ -95,6 +95,8 @@ internal val jsRegexCases = listOf(
     JsRegexCase("backreference", "(a)\\1", "", "aa", true),
     JsRegexCase("punctuation in class", "^[#&~|^-]+$", "", "#&~|^-", true),
     JsRegexCase("v mode nested negation", "^[[^a-c]&&[a-f]]$", "v", "d", true),
+    JsRegexCase("negative lookahead can repeat without u", "^(?!b)*a", "", "a", true),
+    JsRegexCase("lookahead keeps its meaning", "a(?=b)", "", "ac", false),
     JsRegexCase("lookahead can repeat without u", "(?=b)?a", "", "a", true),
     JsRegexCase("group can repeat", "^(?:ab)+$", "", "abab", true)
 )

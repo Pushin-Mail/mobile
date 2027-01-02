@@ -59,7 +59,7 @@ internal fun translateJsRegex(body: String, flags: String): TranslatedJsRegex? {
     )
 }
 
-private data class JsGroup(val inLookbehind: Boolean, val canRepeat: Boolean = true)
+private data class JsGroup(val inLookbehind: Boolean, val canRepeat: Boolean = true, val closing: String = ")")
 
 private class JsRegexTranslator(
     private val source: String,
@@ -84,8 +84,8 @@ private class JsRegexTranslator(
                 '[' -> append(classes.read())
                 '(' -> openGroup()
                 ')' -> {
-                    emit(")")
-                    canRepeat = groups.removeLastOrNull()?.canRepeat == true
+                    val group = groups.removeLastOrNull() ?: throw UnsupportedJsRegex()
+                    emit(group.closing, group.canRepeat)
                 }
                 '^' -> emit(if (multiline) JS_MULTILINE_START else "\\A", repeatable = false)
                 '$' -> emit(if (multiline) JS_MULTILINE_END else "\\z", repeatable = false)
@@ -148,10 +148,16 @@ private class JsRegexTranslator(
         when {
             opening != null -> {
                 cursor.skip(opening)
-                out.append(opening)
                 val looksBehind = opening.startsWith("(?<")
                 val looksAhead = opening == "(?=" || opening == "(?!"
-                groups.addLast(JsGroup(inherited || looksBehind, canRepeat = !looksBehind && !(looksAhead && unicodeMode)))
+                out.append(if (looksAhead) "(?:$opening" else opening)
+                groups.addLast(
+                    JsGroup(
+                        inLookbehind = inherited || looksBehind,
+                        canRepeat = !looksBehind && !(looksAhead && unicodeMode),
+                        closing = if (looksAhead) "))" else ")"
+                    )
+                )
             }
             cursor.startsWith("(?<") -> {
                 cursor.skip("(?<")

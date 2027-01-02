@@ -126,6 +126,7 @@ class RepositoryChecksTest {
             "Icon(contentDescription = \"\")",
             "Icon(contentDescription = labelFor(\"key\"))",
             "Icon(contentDescription = if (kind == \"mail\") a else b)",
+            "Text(if (kind == \"mail\") a else b)",
             "Icon(contentDescription = when (kind) { \"mail\" -> a else -> b })",
             "val example = \"Text(1)\"",
             "val subtitle = \"Hello\""

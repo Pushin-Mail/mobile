@@ -24,15 +24,20 @@ internal fun findHardcodedText(root: PsiElement): List<PsiElement> =
 
 private fun isShown(text: KtStringTemplateExpression): Boolean {
     var isValue = true
+    var isCompared = false
     var part: PsiElement = text
     while (true) {
         val holder = part.parent ?: return false
         val call = (holder as? KtCallExpression)?.calleeExpression?.text
         when {
             call == "testTag" -> return false
-            call in textCalls -> return true
+            call in textCalls -> return !isCompared
             isValue && shownName(holder, part) in shownNames -> return true
-            call != null || isCondition(holder, part) -> isValue = false
+            call != null -> isValue = false
+            isCondition(holder, part) -> {
+                isValue = false
+                isCompared = true
+            }
         }
         part = holder
     }

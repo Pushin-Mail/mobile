@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -72,9 +72,12 @@ const regexBody = (unicode, depth = 0, inLookbehind = false) => {
 };
 const LEGACY_OCTAL = /\\0\d/;
 const regexRule = () => {
-  const unicode = chance(0.35);
-  const flags = pick(["", "i", "m", "s", "g", "im", "is", "y", "ii", "x"]) + (unicode ? "u" : "");
-  const body = regexBody(unicode);
+  const unicode = pick(["", "", "", "u", "u", "v"]);
+  const flags = pick(["", "i", "m", "s", "g", "im", "is", "y", "ii", "x"]) + unicode;
+  const captured = pick(["", "", "", "(", "(?<word>"]);
+  const body = captured
+    ? `${captured}${pick(["a", "1", "foo", "\\w", "[a-f]"])})(?:${regexBody(Boolean(unicode), 1)})${captured === "(" ? "\\1" : "\\k<word>"}`
+    : regexBody(Boolean(unicode));
   return LEGACY_OCTAL.test(body) ? regexRule() : `/${body}/${flags}`;
 };
 const regexText = () => many(6, () => pick([...ATOMS, ...WORDS].filter((part) => !part.startsWith("\\")).concat(["a", "1", " ", "_", "-", "\n", "foo", "É"]))).join("");
@@ -160,7 +163,7 @@ const COMPARISONS = {
 
 const engineSplitsEmoji = (input) => {
   const keywords = [input.keywords, input.rules?.ignoreKeywords, input.rules?.urgentKeywords].flatMap((found) => found ?? []);
-  const splits = keywords.some((rule) => rule.startsWith("/") && (rule.includes("(?<") || !rule.slice(rule.lastIndexOf("/")).includes("u")));
+  const splits = keywords.some((rule) => rule.startsWith("/") && rule.lastIndexOf("/") > 0 && (/\(\?<[=!]/.test(rule) || !/[uv]/.test(rule.slice(rule.lastIndexOf("/")))));
   return splits && /[\u{10000}-\u{10ffff}]/u.test(JSON.stringify(input));
 };
 
@@ -172,6 +175,7 @@ const lines = Array.from({ length: Number(countText) }, (_, index) => {
   while (engineSplitsEmoji(result[0]));
   return JSON.stringify({ name, input: result[0], expected: result[1] });
 });
+mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
 writeFileSync(outFile, `${lines.join("\n")}\n`);
 const matched = lines.filter((line) => line.startsWith("{\"name\":\"keyword\"") && !line.endsWith("\"expected\":null}")).length;
 console.log(`Wrote ${lines.length} cases with seed ${seedText}; ${matched} keyword rules match their text`);

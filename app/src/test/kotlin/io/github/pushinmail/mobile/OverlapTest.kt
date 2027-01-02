@@ -143,6 +143,7 @@ class OverlapTest {
                 val isReached = steps.wasReached
                 steps.finish()
                 try {
+                    assertEquals("$name should end normally", null, error)
                     if (isReached) check(phone, source)
                     phone.assertConsistent()
                 } catch (failure: AssertionError) {
@@ -188,7 +189,8 @@ class OverlapTest {
                 steps.stopProcess()
                 val error = runCatching { work(phone, source) }.exceptionOrNull()
                 steps.finish()
-                assertTrue("$name ended with $error", steps.wasReached || error == null)
+                val ending = generateSequence(error) { it.cause }.any { it is ProcessStopped }
+                assertTrue("$name ended with $error", if (steps.wasReached) ending else error == null)
                 phone.assertConsistent()
                 if (phone.servers.all().any { it.status == ServerStatus.NEEDS_PAIRING }) phone.pairAgain()
                 work(phone, source)
