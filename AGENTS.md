@@ -20,8 +20,9 @@ Architecture is settled for an Android-first, 5-module Kotlin + Jetpack Compose 
 ## Verifying
 
 1. Run local checks (lint, static/type checks, and **offline** tests once scaffolded; Markdown relative links/anchors and JSON/YAML syntax for docs/governance changes). *Done when every applicable check exits `0` (**green**).*
-2. Run an independent **clean-context review** against [REVIEW.md](REVIEW.md) and resolve every `issue (blocking)` (re-run step 1 after any edits). *Done when zero blocking issues remain and the **risk tier** is confirmed (Tier 2 also carries an explicit rollback plan and flags `@HaHaBlah`).*
-3. Deliver an **evidence packet** citing exact check counts, tests added/updated, **risk tier**, and docs updated. *Done when every claim cites verified output from this session.*
+2. Answer the [author self-check](docs/internals/02_testing-and-review.md#author-self-check) against the full diff, and again after every later fix, including fixes for review findings. *Done when each question is answered with a test, a code line, or "not touched".*
+3. Run an independent **clean-context review** against [REVIEW.md](REVIEW.md) and resolve every `issue (blocking)` (re-run step 1 after any edits). *Done when zero blocking issues remain and the **risk tier** is confirmed (Tier 2 also carries an explicit rollback plan and flags `@HaHaBlah`).*
+4. Deliver an **evidence packet** citing exact check counts, tests added/updated, **risk tier**, and docs updated. *Done when every claim cites verified output from this session.*
 
 ## Documentation
 

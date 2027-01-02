@@ -35,9 +35,32 @@ Coding and QA agents need to run the whole app without accounts, network access,
 - **Semantics serve people first.** `contentDescription` and `stateDescription` are localized for screen readers, so tests may check that they exist but must not select by them. Use `Role` and standard state semantics so an agent can read whether a control is a switch and whether it is on.
 - **Headless by default.** One Gradle entry point runs every offline gate without an emulator, and screen tests run on the JVM. Emulator tests are a separate task, so an agent without a device can still verify most changes and report exactly what it skipped.
 
+## Author self-check
+
+Most blocking review findings answer one of these questions, and about a quarter come from re-reviews of a fix. Answer them for each changed path before review and after every fix:
+
+1. **Twice:** what happens if this runs twice, or two runs overlap?
+2. **Halfway:** what is lost or repeated if it fails, or the process stops, between any two writes or requests?
+3. **Bad reply:** what happens on an error status, an empty or malformed body, or an error inside a `200`?
+4. **Secrets:** which hosts, logs, exports, and error messages can each key or token reach?
+5. **Every build and state:** does it behave the same in `foss` and `gms`, under Doze, before first unlock, and after process death?
+6. **Words:** which doc, string, or error message does this make false?
+
+## Shared failure tests
+
+The app scaffold and the first code in each area ship these suites, so that every later implementation joins an existing table instead of starting its own:
+
+- **Connectors:** replace each reply of a healthy sync in turn with an error status, an empty or malformed body, an error inside a `200`, and a dropped connection, then run healthy syncs. Every message arrives once, with the same ID. Cover expired sync positions and messages deleted before they are read. Core's [connector-contract.test.js](https://github.com/Pushin-Mail/core/blob/main/test/connector-contract.test.js) is the model.
+- **Storage and alerts:** fail or kill the process between every pair of writes, and overlap workers. Pending chats survive in order, and one outage gives one alert and one recovery.
+- **Keys:** save a recognizable **synthetic** key, change the provider and host in every supported way, and assert that the key reaches only the host it was saved for and never logs or exports.
+
+## Service probe before building
+
+Mocks written from documentation repeat its mistakes. Before building on an external API, OS behavior, or response field that has no captured reply yet, ask the maintainer to approve one **live** call. Replace every token, address, name, ID, and message body with **synthetic** values, keep the structure and status codes, and save the result as the test fixture. If approval is unavailable, list the unverified assumptions in the PR.
+
 ## Three-layer verification
 
-1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold, including an automated zero-comment check and offline Room/SQLCipher, connector, AI-port, and conformance tests). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
+1. **Layer 1 — Deterministic gates:** Local checks and CI (add `.github/workflows/ci.yml` with the app scaffold, including an automated zero-comment check, a docs check that also runs on docs-only PRs, and offline Room/SQLCipher, connector, AI-port, and conformance tests). For docs and governance-only PRs, verify Markdown relative links/anchors and JSON/YAML syntax.
 2. **Layer 2 — Clean-context review:** Independent read-only pass against [REVIEW.md](../../REVIEW.md) (creator != reviewer), confirming the **risk tier**, invariants, and doc accuracy.
 3. **Layer 3 — Human review:** Maintainer reviews the **evidence packet** ([CONTRIBUTING.md](../../CONTRIBUTING.md)), **risk tier**, and design trade-offs (Tier 2 requires `@HaHaBlah` approval and an explicit rollback plan).
 

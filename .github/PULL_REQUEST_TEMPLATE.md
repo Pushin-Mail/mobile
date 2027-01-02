@@ -30,6 +30,8 @@ Provide sanitized verification output (synthetic values only — keep real token
 - [ ] Applicable checks are **green**
 - [ ] Source code stays comment-free and self-documenting (non-obvious traps captured in `docs/internals/`)
 - [ ] Tests run 100% **offline** using **synthetic** inputs and mocked network, storage, and OS bridges
+- [ ] [Author self-check](https://github.com/Pushin-Mail/mobile/blob/main/docs/internals/02_testing-and-review.md#author-self-check) answered for the final diff, including review fixes
+- [ ] New external API use is built on a captured, sanitized reply, or its unverified assumptions are listed above
 - [ ] Independent **clean-context review** completed against [`REVIEW.md`](https://github.com/Pushin-Mail/mobile/blob/main/REVIEW.md)
 - [ ] Existing docs checked for accuracy (`docs/user/`, `docs/internals/`, `docs/operations/`, `README.md`) per [`AGENTS.md#documentation`](https://github.com/Pushin-Mail/mobile/blob/main/AGENTS.md#documentation)
 - [ ] Fits **self-deploy & official-API scope** (flat developer cost as users grow; official APIs/standard protocols only — no ToS-breaking adapters or OS notification scraping)
